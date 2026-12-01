@@ -14,6 +14,12 @@ class UserProfile(models.Model):
     companion_name = models.CharField(max_length=100, default='Eleanor Vance')
     caregiver_name = models.CharField(max_length=100, default='Sarah Vance (Daughter)')
     avatar_url = models.CharField(max_length=500, blank=True, default='')
+    # Linking: each elderly user gets a unique patient_code; caregivers store their linked patient
+    patient_code = models.CharField(max_length=10, blank=True, default='', unique=False,
+                                    help_text='Auto-generated code for elderly users to share with their caregiver')
+    linked_patient = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                       related_name='linked_caregivers',
+                                       help_text='For caregivers: the elderly patient they are linked to')
 
     def __str__(self):
         return f"{self.user.username} ({self.get_role_display()})"
@@ -62,6 +68,7 @@ class Memory(models.Model):
     location = models.CharField(max_length=150, blank=True, help_text="e.g. St Ives, Cornwall / Tezpur, Assam")
     description = models.TextField()
     image_url = models.CharField(max_length=500, blank=True)
+    image_file = models.ImageField(upload_to='memories/', blank=True, null=True)
     tag = models.CharField(max_length=30, choices=TAG_CHOICES, default='family')
     audio_label = models.CharField(max_length=150, blank=True, default="Sarah's audio description")
     audio_duration = models.CharField(max_length=20, blank=True, default="1:15")
@@ -115,3 +122,19 @@ class CaregiverLog(models.Model):
 
     def __str__(self):
         return f"Caregiver Log for {self.patient.username} on {self.date}"
+
+
+
+class CaregiverMessage(models.Model):
+    """Audio (or text) message sent by a caregiver to their linked elderly patient."""
+    caregiver = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sent_messages')
+    patient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_messages')
+    label = models.CharField(max_length=200, blank=True, default='')
+    audio_file = models.FileField(upload_to='caregiver_audio/', blank=True, null=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Message from {self.caregiver.username} to {self.patient.username} on {self.created_at.strftime('%Y-%m-%d')}"

@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 MNI_TRANSLATIONS = {
     "brand_name": "MindBloom (মাইন্ডব্লুম)",
     "nav_home": "য়ুম",
@@ -372,4 +372,10 @@ MNI_TRANSLATIONS = {
     "role_elderly_badge": "অহল ওইরবা মীওই",
     "role_caregiver_badge": "য়েংশিনবীবা",
     "portal_switch_prompt": "অতোপ্পা ইমুংগী রোলদা হোংদোকসি",
+    "register_error_invalid_code": "Patient code not found. Please ask your patient for their 6-character code.",
+    "patient_code_label": "Patient Code (optional)",
+    "patient_code_placeholder": "e.g. AB12CD - ask your patient",
+    "patient_code_hint": "Enter the 6-character code shown on your patient's Home page. You can also link later.",
+    "your_patient_code_label": "Your Patient Code",
+    "your_patient_code_hint": "Share this code with your caregiver so they can link to your account.",
 }

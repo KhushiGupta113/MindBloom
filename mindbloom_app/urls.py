@@ -2,8 +2,14 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    # Authentication & Root Entry
+    path('', views.login_view, name='login'),
+    path('login/', views.login_view, name='login_page'),
+    path('register/', views.register_view, name='register'),
+    path('logout/', views.logout_view, name='logout'),
+
     # Core Screen Routes
-    path('', views.home_view, name='home'),
+    path('home/', views.home_view, name='home'),
     path('games/', views.games_library_view, name='games_library'),
     path('games/memory-match/', views.memory_match_view, name='memory_match'),
     path('games/sequence/', views.sequence_view, name='sequence_game'),
@@ -18,6 +24,8 @@ urlpatterns = [
 
     # Caregiver Circle
     path('caregiver/', views.caregiver_view, name='caregiver'),
+    path('caregiver/send-audio/', views.send_audio_message_view, name='send_audio_message'),
+    path('api/delete-audio/<int:message_id>/', views.delete_audio_message_view, name='delete_audio_message'),
 
     # APIs & Controls
     path('api/save-game/', views.save_game_api, name='save_game_api'),
@@ -25,8 +33,6 @@ urlpatterns = [
     path('api/set-language/', views.set_language_api, name='set_language'),
     path('switch-profile/<str:role>/', views.switch_profile_view, name='switch_profile'),
 
-    # Authentication & Role-Based Portal
-    path('login/', views.login_view, name='login'),
-    path('register/', views.register_view, name='register'),
-    path('logout/', views.logout_view, name='logout'),
+    # Database Verification (Neon / PostgreSQL)
+    path('neon/', views.db_version, name='db_version'),
 ]

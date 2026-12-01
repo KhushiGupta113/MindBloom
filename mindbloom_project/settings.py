@@ -11,21 +11,35 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# neon link writes DATABASE_URL to .env.local, or to .env if the project has one.
+# .env.local loads first, so it wins if both files set the variable.
+load_dotenv(BASE_DIR / '.env.local')
+load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-b#et*tu%wcvu4qto^la4bg(!4(^#rp-^xe2^15a_r)nr&2dnjx'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-b#et*tu%wcvu4qto^la4bg(!4(^#rp-^xe2^15a_r)nr&2dnjx')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = ['*']
+allowed = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1,.vercel.app')
+ALLOWED_HOSTS = [host.strip() for host in allowed.split(',') if host.strip()]
+
+# CSRF Trusted Origins for Vercel and local
+csrf_trusted = os.environ.get('CSRF_TRUSTED_ORIGINS', 'https://*.vercel.app,http://localhost:8000,http://127.0.0.1:8000')
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in csrf_trusted.split(',') if origin.strip()]
 
 
 # Application definition
@@ -36,12 +50,14 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'whitenoise.runserver_nostatic',
     'django.contrib.staticfiles',
     'mindbloom_app',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -74,12 +90,36 @@ WSGI_APPLICATION = 'mindbloom_project.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+db_url = os.environ.get('DATABASE_URL', '').strip()
+if db_url.startswith('DATABASE_URL='):
+    db_url = db_url[len('DATABASE_URL='):].strip()
+db_url = db_url.strip("'\"")
+
+if not db_url and os.environ.get('VERCEL'):
+    raise ImproperlyConfigured(
+        "DATABASE_URL is not set. Run `neon link` in the project directory, or add it to .env.local / Vercel Environment Variables."
+    )
+
+use_sqlite = os.environ.get('USE_SQLITE', 'False').strip().lower() == 'true' and not os.environ.get('VERCEL')
+
+if db_url and not use_sqlite and not any(placeholder in db_url for placeholder in ['ep-xxx', 'NEON_POSTGRES_CONNECTION_STRING', 'user:password@']):
+    DATABASES = {
+        'default': dj_database_url.parse(
+            db_url,
+            conn_max_age=300,
+            conn_health_checks=True,
+            disable_server_side_cursors=True,
+        )
     }
-}
+    # Keep the sslmode from DATABASE_URL if it has one; otherwise require SSL.
+    DATABASES['default'].setdefault('OPTIONS', {}).setdefault('sslmode', 'require')
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -122,6 +162,19 @@ STATICFILES_DIRS = [
 ]
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
+
+# Media files (uploaded by users)
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
@@ -131,3 +184,8 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# Authentication — root '' is login, /home/ is home sanctuary
+LOGIN_URL = '/'
+LOGIN_REDIRECT_URL = '/home/'
+LOGOUT_REDIRECT_URL = '/'

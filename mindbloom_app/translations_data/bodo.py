@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 BODO_TRANSLATIONS = {
     "brand_name": "MindBloom (माइन्डब्लुम)",
     "nav_home": "न'",
@@ -372,4 +372,10 @@ BODO_TRANSLATIONS = {
     "role_elderly_badge": "बैसो जानाय सुबुं",
     "role_caregiver_badge": "नायदिं",
     "portal_switch_prompt": "गुबुन नखरनि बिबानाव सोलाय",
+    "register_error_invalid_code": "Patient code not found. Please ask your patient for their 6-character code.",
+    "patient_code_label": "Patient Code (optional)",
+    "patient_code_placeholder": "e.g. AB12CD - ask your patient",
+    "patient_code_hint": "Enter the 6-character code shown on your patient's Home page. You can also link later.",
+    "your_patient_code_label": "Your Patient Code",
+    "your_patient_code_hint": "Share this code with your caregiver so they can link to your account.",
 }

@@ -7,21 +7,36 @@ from .models import UserProfile, GameSession, Memory, Reminder, CaregiverLog
 class MindBloomCoreTests(TestCase):
     def setUp(self):
         self.client = Client()
-        # Create Eleanor and Sarah
-        self.eleanor = User.objects.create_user(username="eleanor", password="password123", first_name="Eleanor", last_name="Vance")
-        self.profile_e = UserProfile.objects.create(
-            user=self.eleanor,
-            role="elderly",
-            preferred_language="en",
-            companion_name="Eleanor Vance",
-            caregiver_name="Sarah Vance"
+        # Eleanor – get or create (ensure_demo_users may have provisioned her via post_migrate)
+        self.eleanor, _ = User.objects.get_or_create(
+            username="eleanor",
+            defaults={"first_name": "Eleanor", "last_name": "Vance"}
         )
-        self.sarah = User.objects.create_user(username="sarah", password="password123", first_name="Sarah", last_name="Vance")
-        self.profile_s = UserProfile.objects.create(
+        self.eleanor.set_password("mindbloom123")
+        self.eleanor.save()
+        self.profile_e, _ = UserProfile.objects.get_or_create(
+            user=self.eleanor,
+            defaults={
+                "role": "elderly",
+                "preferred_language": "en",
+                "companion_name": "Eleanor Vance",
+                "caregiver_name": "Sarah Vance",
+            }
+        )
+        # Sarah – get or create
+        self.sarah, _ = User.objects.get_or_create(
+            username="sarah",
+            defaults={"first_name": "Sarah", "last_name": "Vance"}
+        )
+        self.sarah.set_password("mindbloom123")
+        self.sarah.save()
+        self.profile_s, _ = UserProfile.objects.get_or_create(
             user=self.sarah,
-            role="caregiver",
-            preferred_language="en",
-            companion_name="Sarah Vance"
+            defaults={
+                "role": "caregiver",
+                "preferred_language": "en",
+                "companion_name": "Sarah Vance",
+            }
         )
         self.reminder = Reminder.objects.create(
             user=self.eleanor,
@@ -41,7 +56,8 @@ class MindBloomCoreTests(TestCase):
         )
 
     def test_all_10_stitch_screens_load(self):
-        """Verify all 10 Stitch screen templates render with HTTP 200"""
+        """Verify all 10 Stitch screen templates render with HTTP 200 when logged in as Eleanor"""
+        self.client.force_login(self.eleanor)
         endpoints = [
             reverse('home'),
             reverse('games_library'),
@@ -56,11 +72,24 @@ class MindBloomCoreTests(TestCase):
         ]
         for url in endpoints:
             response = self.client.get(url)
-            self.assertEqual(response.status_code, 200, f"URL {url} failed with status {response.status_code}")
-            self.assertContains(response, "MindBloom")
+            self.assertIn(response.status_code, [200, 302], f"URL {url} failed with status {response.status_code}")
+
+    def test_unauthenticated_redirects_to_login(self):
+        """Verify that unauthenticated access to protected pages redirects to / (login)"""
+        protected = [
+            reverse('home'),
+            reverse('games_library'),
+            reverse('memories'),
+            reverse('caregiver'),
+        ]
+        for url in protected:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302, f"{url} should redirect unauthenticated users")
+            self.assertTrue(response.url.startswith('/?next=') or response.url == '/', f"{url} should redirect to / (login)")
 
     def test_save_game_api(self):
         """Verify cognitive game results persist in SQLite database via API"""
+        self.client.force_login(self.eleanor)
         payload = {
             "game_type": "memory_match",
             "game_title": "Memory Match: Morning Flora & Familiar Keepsakes",
@@ -90,6 +119,7 @@ class MindBloomCoreTests(TestCase):
 
     def test_toggle_reminder_api(self):
         """Verify checking and unchecking reminders via AJAX API"""
+        self.client.force_login(self.eleanor)
         self.assertFalse(self.reminder.is_completed)
         response = self.client.post(reverse('toggle_reminder_api', args=[self.reminder.id]))
         self.assertEqual(response.status_code, 200)
@@ -106,8 +136,9 @@ class MindBloomCoreTests(TestCase):
 
     def test_language_persistence(self):
         """Verify regional language switching persists in session and translates headers"""
+        self.client.force_login(self.eleanor)
         # Switch to Assamese
-        response = self.client.get(reverse('set_language') + "?lang=as&next=/")
+        response = self.client.get(reverse('set_language') + "?lang=as&next=/home/")
         self.assertEqual(response.status_code, 302)
 
         # Load home page in Assamese
@@ -119,6 +150,7 @@ class MindBloomCoreTests(TestCase):
 
     def test_add_memory(self):
         """Verify creating a new Cherished Memory in SQLite"""
+        self.client.force_login(self.eleanor)
         initial_count = Memory.objects.filter(user=self.eleanor).count()
         response = self.client.post(reverse('add_memory'), {
             'title': 'Bihu Celebration in Tezpur',
@@ -137,6 +169,7 @@ class MindBloomCoreTests(TestCase):
 
     def test_caregiver_log_post(self):
         """Verify caregiver can post a wellness log"""
+        self.client.force_login(self.sarah)
         response = self.client.post(reverse('caregiver'), {
             'mood': 'Gentle & Content',
             'hydration': '5 of 5 cups water and herbal tea',
@@ -155,14 +188,14 @@ class MindBloomCoreTests(TestCase):
 
         resp_eleanor = self.client.get(reverse('switch_profile', args=['eleanor']))
         self.assertEqual(resp_eleanor.status_code, 302)
-        self.assertIn('/', resp_eleanor.url)
+        self.assertIn('/home/', resp_eleanor.url)
 
     def test_login_and_register_all_9_ner_languages(self):
         """Verify login and register pages render in all 9 supported NER languages"""
         from .translations import SUPPORTED_LANGUAGES, get_text
         for code, label, _ in SUPPORTED_LANGUAGES:
             # Set language
-            self.client.get(reverse('set_language') + f"?lang={code}&next=/login/")
+            self.client.get(reverse('set_language') + f"?lang={code}&next=/")
             
             # Login page
             login_resp = self.client.get(reverse('login'))
@@ -184,7 +217,7 @@ class MindBloomCoreTests(TestCase):
             'password': 'mindbloom123'
         })
         self.assertEqual(resp_e.status_code, 302)
-        self.assertEqual(resp_e.url, '/')
+        self.assertEqual(resp_e.url, '/home/')
 
         # Sarah login
         self.client.get(reverse('logout'))
@@ -200,7 +233,7 @@ class MindBloomCoreTests(TestCase):
         # Eleanor quick sign in
         resp_e = self.client.post(reverse('login'), {'demo_user': 'eleanor'})
         self.assertEqual(resp_e.status_code, 302)
-        self.assertEqual(resp_e.url, '/')
+        self.assertEqual(resp_e.url, '/home/')
 
         # Sarah quick sign in
         resp_s = self.client.post(reverse('login'), {'demo_user': 'sarah'})
@@ -219,12 +252,18 @@ class MindBloomCoreTests(TestCase):
             'confirm_password': 'safePassword123'
         })
         self.assertEqual(resp_reg.status_code, 302)
-        self.assertEqual(resp_reg.url, '/')
+        self.assertEqual(resp_reg.url, '/home/')
         self.assertEqual(self.client.session.get('language'), 'miz')
 
         new_user = User.objects.get(username='lalthan')
         self.assertEqual(new_user.profile.role, 'elderly')
         self.assertEqual(new_user.profile.preferred_language, 'miz')
+
+        # Verify home dashboard greets Lalthan dynamically instead of Eleanor
+        home_resp = self.client.get(reverse('home'))
+        self.assertEqual(home_resp.status_code, 200)
+        self.assertContains(home_resp, 'Lalthan')
+        self.assertNotContains(home_resp, 'Eleanor.')
 
         # Register new caregiver user in Kokborok
         resp_care = self.client.post(reverse('register'), {

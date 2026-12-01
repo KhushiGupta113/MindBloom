@@ -30,10 +30,10 @@
 
     <!-- Family Action Triggers -->
     <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-      <a href="{% url 'memories' %}" class="inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl bg-primary text-on-primary font-bold text-sm shadow hover:bg-primary-container transition-all min-h-[52px]">
-        <span class="material-symbols-outlined text-xl">record_voice_over</span>
+      <button onclick="openAudioModal()" class="inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl bg-primary text-on-primary font-bold text-sm shadow hover:bg-primary-container transition-all min-h-[52px]">
+        <span class="material-symbols-outlined text-xl">mic</span>
         <span>{{ T.share_audio_note }}</span>
-      </a>
+      </button>
       <a href="tel:5550192" class="inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl bg-surface-container-lowest text-on-surface border-2 border-primary hover:bg-surface-container font-bold text-sm transition-all min-h-[52px]">
         <span class="material-symbols-outlined text-primary text-xl">call</span>
         <span>{{ T.call_companion }}</span>
@@ -55,14 +55,12 @@
           </span>
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed text-xs font-bold">
             <span class="w-2 h-2 rounded-full bg-primary"></span>
-            {{ latest_log.mood_score|default:"92" }}% Bright & Calm
             {{ latest_log.mood_score|default:"92" }}% {{ T.mood_bright_calm }}
           </span>
         </div>
         <h2 class="font-headline font-bold text-lg text-on-surface">{{ T.morning_mood_title }}</h2>
       </div>
       <p class="text-xs text-on-surface-variant pt-3 border-t border-surface-container mt-4 leading-relaxed">
-        Eleanor enjoyed cognitive memory matching after morning Assam black tea.
         {{ T.caregiver_log_summary_1 }}
       </p>
     </div>
@@ -76,14 +74,12 @@
           </span>
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed text-xs font-bold">
             <span class="material-symbols-outlined text-xs">check_circle</span>
-            Well Hydrated
             {{ T.well_hydrated }}
           </span>
         </div>
         <h2 class="font-headline font-bold text-lg text-on-surface">{{ T.hydration_comfort_title }}</h2>
       </div>
       <p class="text-xs text-on-surface-variant pt-3 border-t border-surface-container mt-4 leading-relaxed">
-        {{ latest_log.hydration_status|default:"4 of 5 cups chamomile & warm ginger water enjoyed." }}
         {{ latest_log.display_hydration|default:T.caregiver_hydration_default }}
       </p>
     </div>
@@ -97,14 +93,12 @@
           </span>
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-tertiary text-xs font-bold">
             <span class="material-symbols-outlined text-xs">favorite</span>
-            {{ memories_count }} Stories
             {{ memories_count }} {{ T.stories_count }}
           </span>
         </div>
         <h2 class="font-headline font-bold text-lg text-on-surface">{{ T.memories_explored_title }}</h2>
       </div>
       <p class="text-xs text-on-surface-variant pt-3 border-t border-surface-container mt-4 leading-relaxed">
-        Listened to St Ives Cornwall and Tezpur tea garden audio stories today.
         {{ T.caregiver_log_summary_2 }}
       </p>
     </div>
@@ -117,14 +111,12 @@
             <span class="material-symbols-outlined text-2xl">schedule</span>
           </span>
           <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-container text-on-surface text-xs font-bold">
-            3:00 PM
             {{ next_reminder.time_str|default:"3:00 PM" }}
           </span>
         </div>
         <h2 class="font-headline font-bold text-lg text-on-surface">{{ T.next_reminder_title }}</h2>
       </div>
       <p class="text-xs text-on-surface-variant pt-3 border-t border-surface-container mt-4 leading-relaxed">
-        Afternoon chamomile tea & call with granddaughter Maya.
         {{ next_reminder.display_title|default:T.caregiver_log_summary_3 }}
       </p>
     </div>
@@ -178,7 +170,6 @@
               <div>
                 <h3 class="font-headline font-bold text-base text-on-surface">{{ session.display_title|default:session.game_title }}</h3>
                 <p class="text-xs text-on-surface-variant">
-                  Completed on {{ session.completed_at|date:"M d, Y • h:i A" }} • {{ session.moves }} gentle turns
                   {{ T.completed_on }} {{ session.completed_at|date:"M d, Y • h:i A" }} • {{ session.moves }} {{ T.gentle_turns_count }}
                 </p>
               </div>
@@ -186,7 +177,6 @@
 
             <div class="text-right shrink-0">
               <span class="px-3 py-1 rounded-full bg-secondary-container text-primary font-bold text-xs">
-                {{ session.score }} pts
                 {{ session.score }} {{ T.pts }}
               </span>
               <div class="flex items-center justify-end gap-0.5 text-tertiary mt-1">
@@ -197,7 +187,6 @@
             </div>
           </div>
         {% empty %}
-          <p class="text-sm text-on-surface-variant">No game sessions recorded yet. Play a game to record progress!</p>
           <p class="text-sm text-on-surface-variant">{{ T.no_game_sessions }}</p>
         {% endfor %}
       </div>
@@ -216,10 +205,6 @@
           <div>
             <label class="block text-xs font-bold text-on-surface uppercase mb-1">{{ T.label_mood }}</label>
             <select name="mood" class="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-low text-sm">
-              <option value="Bright & Peaceful (Sunny disposition)">Bright & Peaceful (Sunny disposition)</option>
-              <option value="Gentle & Content">Gentle & Content</option>
-              <option value="Quiet & Reflective">Quiet & Reflective</option>
-              <option value="Restful & Relaxed">Restful & Relaxed</option>
               <option value="Bright & Peaceful (Sunny disposition)">{{ T.mood_opt_bright }}</option>
               <option value="Gentle & Content">{{ T.mood_opt_gentle }}</option>
               <option value="Quiet & Reflective">{{ T.mood_opt_quiet }}</option>
@@ -229,13 +214,12 @@
 
           <div>
             <label class="block text-xs font-bold text-on-surface uppercase mb-1">{{ T.label_hydration }}</label>
-            <input type="text" name="hydration" value="4 of 5 cups chamomile & warm ginger water" class="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-low text-sm">
             <input type="text" name="hydration" value="{{ T.caregiver_hydration_default }}" class="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-low text-sm">
           </div>
 
           <div>
             <label class="block text-xs font-bold text-on-surface uppercase mb-1">{{ T.label_note }}</label>
-            <textarea name="notes" rows="3" placeholder="e.g. Eleanor laughed recalling her wedding flowers..." class="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-low text-sm"></textarea>
+            <textarea name="notes" rows="3" placeholder="e.g. {{ ACTIVE_PATIENT_NAME }} laughed recalling wedding flowers..." class="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-low text-sm"></textarea>
           </div>
 
           <button type="submit" class="w-full py-3 rounded-xl bg-primary text-on-primary font-bold text-sm shadow hover:bg-primary-container">
@@ -250,10 +234,9 @@
         {% for log in caregiver_logs %}
           <div class="p-3 bg-surface rounded-xl border border-outline-variant space-y-1">
             <div class="flex items-center justify-between text-xs text-on-surface-variant">
-              <span class="font-bold text-primary">{{ log.caregiver.first_name|default:"Sarah" }}</span>
+              <span class="font-bold text-primary">{{ log.caregiver.first_name|default:log.caregiver.username }}</span>
               <span>{{ log.date|date:"M d, Y" }}</span>
             </div>
-            <p class="text-xs text-on-surface font-semibold">{{ log.mood }}</p>
             <p class="text-xs text-on-surface font-semibold">{{ log.display_mood|default:log.mood }}</p>
             {% if log.notes %}
               <p class="text-xs text-on-surface-variant italic leading-relaxed">"{{ log.notes }}"</p>
@@ -262,11 +245,110 @@
         {% endfor %}
       </div>
 
+      <!-- Sent Voice Messages -->
+      <div class="bg-surface-container-low p-6 rounded-2xl border border-outline-variant space-y-3">
+        <div class="flex items-center justify-between">
+          <h4 class="font-headline font-bold text-base text-on-surface flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary text-xl">voicemail</span>
+            <span>Voice Messages to {{ patient_name }}</span>
+          </h4>
+          <button onclick="openAudioModal()" class="text-xs font-bold text-primary hover:underline">
+            + Record
+          </button>
+        </div>
+
+        <div id="sentMessagesList" class="space-y-2">
+          {% for msg in sent_messages %}
+            <div id="sentMsg-{{ msg.id }}" class="flex items-center gap-3 p-3 bg-surface rounded-xl border border-outline-variant transition-all duration-300">
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-semibold text-on-surface truncate">{{ msg.label|default:"Voice Greeting" }}</p>
+                <p class="text-xs text-on-surface-variant">{{ msg.created_at|date:"M d, Y • h:i A" }}</p>
+              </div>
+              {% if msg.audio_file %}
+              <audio controls class="h-8 max-w-[130px]" style="min-width:100px;">
+                <source src="{{ msg.audio_file.url }}" type="audio/webm">
+                <source src="{{ msg.audio_file.url }}" type="audio/ogg">
+              </audio>
+              {% endif %}
+              <button onclick="deleteAudioMessage({{ msg.id }}, 'sentMsg-{{ msg.id }}')" title="Delete sent message"
+                      class="p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-surface-container-high transition-colors shrink-0">
+                <span class="material-symbols-outlined text-base">delete</span>
+              </button>
+            </div>
+          {% empty %}
+            <p class="text-xs text-on-surface-variant italic py-2">No voice messages sent to {{ patient_name }} yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+
     </section>
 
   </div>
 
 </main>
+
+<!-- ========================================== -->
+<!-- RECORD AUDIO MODAL                         -->
+<!-- ========================================== -->
+<div id="audioModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-surface rounded-2xl max-w-md w-full p-6 sm:p-8 border border-outline-variant calm-dialogue-elevation relative">
+    <button onclick="closeAudioModal()" class="absolute top-4 right-4 text-on-surface-variant hover:text-primary">
+      <span class="material-symbols-outlined text-2xl">close</span>
+    </button>
+
+    <h2 class="font-headline font-bold text-2xl text-on-surface mb-1">Record Audio Message</h2>
+    <p class="text-sm text-on-surface-variant mb-6">Recording as <strong>{{ caregiver_display_name|default:request.user.username }}</strong> &rarr; {{ patient_name }}</p>
+
+    <!-- Waveform / status -->
+    <div id="audioStatus" class="flex flex-col items-center gap-4 py-6">
+      <div id="audioIdleIcon" class="w-20 h-20 rounded-full bg-secondary-container flex items-center justify-center">
+        <span class="material-symbols-outlined text-4xl text-primary">mic</span>
+      </div>
+      <p id="audioStatusText" class="text-sm text-on-surface-variant">Tap Record to start</p>
+      <div id="audioTimer" class="hidden text-2xl font-mono font-bold text-primary">0:00</div>
+    </div>
+
+    <!-- Label input -->
+    <div class="mb-4">
+      <label class="block text-xs font-bold text-on-surface uppercase mb-1">Message Label (optional)</label>
+      <input type="text" id="audioLabel" placeholder="e.g. Good morning message" maxlength="150"
+             class="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest focus:ring-2 focus:ring-primary text-sm">
+    </div>
+
+    <!-- Playback preview (shown after recording) -->
+    <div id="audioPlayback" class="hidden mb-4">
+      <div class="flex items-center justify-between mb-1">
+        <label class="block text-xs font-bold text-on-surface uppercase">Preview</label>
+        <button type="button" onclick="discardRecording()" class="text-xs text-error hover:underline flex items-center gap-1 font-semibold">
+          <span class="material-symbols-outlined text-sm">delete</span>
+          <span>Discard</span>
+        </button>
+      </div>
+      <audio id="audioPlaybackEl" controls class="w-full h-10 rounded-xl"></audio>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <button id="discardBtn" onclick="discardRecording()" type="button"
+              class="hidden px-4 py-3 rounded-xl border border-error text-error hover:bg-error-container/20 font-bold text-sm flex items-center justify-center gap-1.5 transition-all">
+        <span class="material-symbols-outlined text-lg">delete</span>
+        <span>Delete</span>
+      </button>
+      <button id="recordBtn" onclick="toggleRecording()" type="button"
+              class="flex-1 py-3 rounded-xl bg-primary text-on-primary font-bold text-sm flex items-center justify-center gap-2 shadow hover:bg-primary-container transition-all">
+        <span class="material-symbols-outlined text-lg" id="recordIcon">fiber_manual_record</span>
+        <span id="recordBtnText">Start Recording</span>
+      </button>
+      <button id="sendBtn" onclick="sendAudio()" type="button" disabled
+              class="flex-1 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant font-bold text-sm flex items-center justify-center gap-2 opacity-50 cursor-not-allowed transition-all">
+        <span class="material-symbols-outlined text-lg">send</span>
+        <span>Send to {{ patient_name }}</span>
+      </button>
+    </div>
+
+    <p id="audioFeedback" class="hidden mt-3 text-sm text-center text-primary font-semibold"></p>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -278,7 +360,6 @@
       new Chart(ctx, {
         type: 'line',
         data: {
-          labels: ['Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Today (Wednesday)'],
           labels: {{ chart_days_json|safe|default:"['Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Today (Wednesday)']" }},
           datasets: [{
             label: '{{ T.chart_engagement_label }}',
@@ -334,5 +415,173 @@
       });
     }
   });
+</script>
+
+<script>
+  // ---- Audio Recording ----
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let audioBlob = null;
+  let recordingInterval = null;
+  let recordingSeconds = 0;
+
+  function openAudioModal() {
+    document.getElementById('audioModal').classList.remove('hidden');
+    resetAudioUI();
+  }
+  function closeAudioModal() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+    clearInterval(recordingInterval);
+    document.getElementById('audioModal').classList.add('hidden');
+  }
+  function resetAudioUI() {
+    audioChunks = [];
+    audioBlob = null;
+    recordingSeconds = 0;
+    const playEl = document.getElementById('audioPlaybackEl');
+    if (playEl) {
+      playEl.pause();
+      playEl.src = '';
+    }
+    const discardBtn = document.getElementById('discardBtn');
+    if (discardBtn) discardBtn.classList.add('hidden');
+    document.getElementById('recordIcon').textContent = 'fiber_manual_record';
+    document.getElementById('recordBtnText').textContent = 'Start Recording';
+    document.getElementById('recordBtn').classList.remove('bg-error', 'text-on-error', 'bg-surface-container-lowest', 'text-on-surface');
+    document.getElementById('recordBtn').classList.add('bg-primary', 'text-on-primary');
+    document.getElementById('audioTimer').classList.add('hidden');
+    document.getElementById('audioTimer').textContent = '0:00';
+    document.getElementById('audioIdleIcon').classList.remove('hidden');
+    document.getElementById('audioStatusText').textContent = 'Tap Record to start';
+    document.getElementById('audioPlayback').classList.add('hidden');
+    document.getElementById('sendBtn').disabled = true;
+    document.getElementById('sendBtn').classList.add('opacity-50', 'cursor-not-allowed');
+    document.getElementById('audioFeedback').classList.add('hidden');
+    clearInterval(recordingInterval);
+  }
+
+  function discardRecording() {
+    resetAudioUI();
+    document.getElementById('audioStatusText').textContent = 'Recording discarded. Tap Start Recording to record again.';
+  }
+
+  async function toggleRecording() {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      // Stop recording
+      mediaRecorder.stop();
+      clearInterval(recordingInterval);
+      document.getElementById('recordIcon').textContent = 'fiber_manual_record';
+      document.getElementById('recordBtnText').textContent = 'Record Again';
+      document.getElementById('audioTimer').classList.add('hidden');
+      document.getElementById('audioStatusText').textContent = 'Recording saved — preview below';
+      document.getElementById('recordBtn').classList.remove('bg-error', 'text-on-error');
+      document.getElementById('recordBtn').classList.add('bg-surface-container-lowest', 'text-on-surface');
+      return;
+    }
+    // Start recording
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+        const url = URL.createObjectURL(audioBlob);
+        const playEl = document.getElementById('audioPlaybackEl');
+        playEl.src = url;
+        document.getElementById('audioPlayback').classList.remove('hidden');
+        const discardBtn = document.getElementById('discardBtn');
+        if (discardBtn) discardBtn.classList.remove('hidden');
+        document.getElementById('sendBtn').disabled = false;
+        document.getElementById('sendBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+        stream.getTracks().forEach(t => t.stop());
+      };
+      mediaRecorder.start(100);
+      // UI
+      document.getElementById('recordIcon').textContent = 'stop';
+      document.getElementById('recordBtnText').textContent = 'Stop Recording';
+      document.getElementById('recordBtn').classList.remove('bg-primary', 'text-on-primary', 'bg-surface-container-lowest', 'text-on-surface');
+      document.getElementById('recordBtn').classList.add('bg-error', 'text-on-error');
+      const discardBtn = document.getElementById('discardBtn');
+      if (discardBtn) discardBtn.classList.add('hidden');
+      document.getElementById('audioIdleIcon').classList.add('hidden');
+      document.getElementById('audioTimer').classList.remove('hidden');
+      document.getElementById('audioStatusText').textContent = 'Recording...';
+      recordingSeconds = 0;
+      recordingInterval = setInterval(() => {
+        recordingSeconds++;
+        const m = Math.floor(recordingSeconds / 60);
+        const s = String(recordingSeconds % 60).padStart(2, '0');
+        document.getElementById('audioTimer').textContent = `${m}:${s}`;
+      }, 1000);
+    } catch (err) {
+      alert('Microphone access denied. Please allow microphone access and try again.');
+    }
+  }
+
+  async function sendAudio() {
+    if (!audioBlob) return;
+    const label = document.getElementById('audioLabel').value.trim() || 'Audio message';
+    const formData = new FormData();
+    formData.append('audio', audioBlob, 'message.webm');
+    formData.append('label', label);
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    document.getElementById('sendBtn').disabled = true;
+    document.getElementById('sendBtn').querySelector('span:last-child').textContent = 'Sending...';
+    try {
+      const res = await fetch('{% url "send_audio_message" %}', { method: 'POST', body: formData });
+      const data = await res.json();
+      const fb = document.getElementById('audioFeedback');
+      fb.classList.remove('hidden');
+      if (data.success) {
+        fb.textContent = 'Message sent successfully!';
+        fb.classList.remove('text-error');
+        fb.classList.add('text-primary');
+        setTimeout(() => {
+          closeAudioModal();
+          window.location.reload();
+        }, 1200);
+      } else {
+        fb.textContent = data.error || 'Something went wrong.';
+        fb.classList.remove('text-primary');
+        fb.classList.add('text-error');
+        document.getElementById('sendBtn').disabled = false;
+        document.getElementById('sendBtn').querySelector('span:last-child').textContent = 'Send to {{ patient_name }}';
+      }
+    } catch (e) {
+      document.getElementById('audioFeedback').textContent = 'Network error. Please try again.';
+      document.getElementById('audioFeedback').classList.remove('hidden');
+      document.getElementById('sendBtn').disabled = false;
+      document.getElementById('sendBtn').querySelector('span:last-child').textContent = 'Send to {{ patient_name }}';
+    }
+  }
+
+  // Delete an audio message after sending
+  async function deleteAudioMessage(msgId, cardId) {
+    if (!confirm('Are you sure you want to delete this sent voice message?')) return;
+    try {
+      const res = await fetch(`/api/delete-audio/${msgId}/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': '{{ csrf_token }}',
+        }
+      });
+      const data = await res.json();
+      if (data.success) {
+        const el = document.getElementById(cardId);
+        if (el) {
+          el.style.opacity = '0';
+          el.style.transform = 'scale(0.95)';
+          setTimeout(() => el.remove(), 250);
+        }
+      } else {
+        alert(data.error || 'Could not delete message');
+      }
+    } catch (e) {
+      alert('Network error while deleting');
+    }
+  }
 </script>
 {% endblock %}

@@ -1,13 +1,23 @@
 import json
+import random
+import string
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.models import User
 from django.contrib.auth import login, logout, authenticate
+from django.db import connection
 from django.utils import timezone
-from .models import UserProfile, GameSession, Memory, Reminder, CaregiverLog
+from .models import UserProfile, GameSession, Memory, Reminder, CaregiverLog, CaregiverMessage
 from .translations import SUPPORTED_LANGUAGES, get_text
+
+def generate_patient_code():
+    """Generate a unique 6-character alphanumeric code for an elderly patient."""
+    while True:
+        code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+        if not UserProfile.objects.filter(patient_code=code).exists():
+            return code
 
 def get_current_lang(request):
     lang = request.session.get('language')
@@ -85,8 +95,12 @@ def ensure_demo_users():
             preferred_language="en",
             companion_name="Eleanor Vance",
             caregiver_name="Sarah Vance (Daughter)",
-            avatar_url="/static/images/stitch/img_a3312d477143.jpg"
+            avatar_url="/static/images/stitch/img_a3312d477143.jpg",
+            patient_code=generate_patient_code()
         )
+    elif not eleanor.profile.patient_code:
+        eleanor.profile.patient_code = generate_patient_code()
+        eleanor.profile.save(update_fields=['patient_code'])
 
     sarah, _ = User.objects.get_or_create(username="sarah", defaults={"first_name": "Sarah", "last_name": "Vance"})
     if not sarah.has_usable_password() or not sarah.check_password("mindbloom123"):
@@ -99,8 +113,12 @@ def ensure_demo_users():
             preferred_language="en",
             companion_name="Eleanor Vance",
             caregiver_name="Sarah Vance (Daughter)",
-            avatar_url="/static/images/stitch/img_570dff029353.jpg"
+            avatar_url="/static/images/stitch/img_570dff029353.jpg",
+            linked_patient=eleanor
         )
+    elif not sarah.profile.linked_patient:
+        sarah.profile.linked_patient = eleanor
+        sarah.profile.save(update_fields=['linked_patient'])
     return eleanor, sarah
 
 def get_or_create_default_user():
@@ -109,14 +127,22 @@ def get_or_create_default_user():
     return eleanor
 
 def get_active_user(request):
+    """Return authenticated user or redirect to login for protected views."""
     if request.user.is_authenticated:
         return request.user
-    user = get_or_create_default_user()
-    login(request, user)
-    return user
+    return None
 
 def home_view(request):
     user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/home/')
+    # Caregivers should use the caregiver dashboard, not the elderly home
+    if hasattr(user, 'profile') and user.profile.role == 'caregiver':
+        return redirect('caregiver')
+    # Auto-generate patient_code for elderly users who don't have one yet
+    if hasattr(user, 'profile') and user.profile.role == 'elderly' and not user.profile.patient_code:
+        user.profile.patient_code = generate_patient_code()
+        user.profile.save(update_fields=['patient_code'])
     lang = get_current_lang(request)
     reminders = list(Reminder.objects.filter(user=user))
     pending_reminders = sum(1 for r in reminders if not r.is_completed)
@@ -133,32 +159,63 @@ def home_view(request):
     }
     return render(request, 'home.html', context)
 
+def _is_caregiver(user):
+    return user and hasattr(user, 'profile') and user.profile.role == 'caregiver'
+
 def games_library_view(request):
-    get_active_user(request)
+    user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/games/')
+    if _is_caregiver(user):
+        return redirect('caregiver')
     return render(request, 'games_library.html')
 
 def memory_match_view(request):
-    get_active_user(request)
+    user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/games/memory-match/')
+    if _is_caregiver(user):
+        return redirect('caregiver')
     return render(request, 'game_memory_match.html')
 
 def sequence_view(request):
-    get_active_user(request)
+    user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/games/sequence/')
+    if _is_caregiver(user):
+        return redirect('caregiver')
     return render(request, 'game_sequence.html')
 
 def picture_recognition_view(request):
-    get_active_user(request)
+    user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/games/picture-recognition/')
+    if _is_caregiver(user):
+        return redirect('caregiver')
     return render(request, 'game_picture_recognition.html')
 
 def word_recall_view(request):
-    get_active_user(request)
+    user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/games/word-recall/')
+    if _is_caregiver(user):
+        return redirect('caregiver')
     return render(request, 'game_word_recall.html')
 
 def garden_view(request):
-    get_active_user(request)
+    user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/games/garden/')
+    if _is_caregiver(user):
+        return redirect('caregiver')
     return render(request, 'game_garden.html')
 
 def game_completion_view(request):
     user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/games/completion/')
+    if _is_caregiver(user):
+        return redirect('caregiver')
     session_id = request.GET.get('session_id')
     game_name = request.GET.get('game', 'memory_match')
 
@@ -179,6 +236,10 @@ def game_completion_view(request):
 
 def memories_view(request):
     user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/memories/')
+    if _is_caregiver(user):
+        return redirect('caregiver')
     lang = get_current_lang(request)
     active_tag = request.GET.get('tag', 'all')
 
@@ -189,42 +250,116 @@ def memories_view(request):
 
     localize_reminders_and_memories(None, memories, lang)
     all_count = Memory.objects.filter(user=user).count()
+    # Received audio messages from caregiver (for elderly users)
+    received_messages = CaregiverMessage.objects.filter(patient=user).order_by('-created_at')[:5]
 
     context = {
         'memories': memories,
         'active_tag': active_tag,
         'all_count': all_count,
+        'received_messages': received_messages,
     }
     return render(request, 'memories.html', context)
 
 @require_POST
 def add_memory_view(request):
     user = get_active_user(request)
+    if not user:
+        return redirect('/')
     title = request.POST.get('title', '').strip()
     period = request.POST.get('period', '').strip()
     location = request.POST.get('location', '').strip()
     description = request.POST.get('description', '').strip()
     tag = request.POST.get('tag', 'family')
+    # Support uploaded photo OR a sample image URL
+    uploaded_photo = request.FILES.get('photo')
     image_url = request.POST.get('image_url', '/static/images/stitch/img_6d9f6639cbef.jpg')
 
+    # Build a friendly audio label using the caregiver's name if linked
+    linked_cg = User.objects.filter(profile__linked_patient=user).first()
+    cg_name = (linked_cg.first_name or linked_cg.username) if linked_cg else 'Your caregiver'
+
     if title and description:
-        Memory.objects.create(
+        mem = Memory(
             user=user,
             title=title,
             period=period or 'Cherished Moment',
             location=location or 'Assam, India',
             description=description,
             tag=tag,
-            image_url=image_url,
-            audio_label="Sarah's family audio note",
-            audio_duration="1:10"
+            image_url=image_url if not uploaded_photo else '',
+            audio_label=f"{cg_name}'s family audio note",
+            audio_duration='1:10'
         )
+        if uploaded_photo:
+            mem.image_file = uploaded_photo
+        mem.save()
     return redirect('memories')
+
+@require_POST
+def send_audio_message_view(request):
+    """Caregiver records and sends an audio message to their linked elderly patient."""
+    user = get_active_user(request)
+    if not user:
+        return JsonResponse({'error': 'Not authenticated'}, status=403)
+    if not _is_caregiver(user):
+        return JsonResponse({'error': 'Only caregivers can send audio messages'}, status=403)
+
+    patient = getattr(user.profile, 'linked_patient', None)
+    if not patient:
+        patient = User.objects.filter(profile__role='elderly').first()
+    if not patient:
+        return JsonResponse({'error': 'No linked patient found'}, status=400)
+
+    audio_file = request.FILES.get('audio')
+    label = request.POST.get('label', '').strip() or f"Audio from {user.first_name or user.username}"
+
+    if audio_file:
+        CaregiverMessage.objects.create(
+            caregiver=user,
+            patient=patient,
+            label=label,
+            audio_file=audio_file,
+        )
+        return JsonResponse({'success': True, 'message': 'Audio message sent!'})
+    return JsonResponse({'error': 'No audio file received'}, status=400)
+
+@require_POST
+def delete_audio_message_view(request, message_id):
+    """Delete an audio message. Allowed for either the sender (caregiver) or the recipient (patient)."""
+    user = get_active_user(request)
+    if not user:
+        return JsonResponse({'success': False, 'error': 'Not authenticated'}, status=401)
+
+    try:
+        msg = CaregiverMessage.objects.get(id=message_id)
+        if msg.caregiver != user and msg.patient != user:
+            return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
+        if msg.audio_file:
+            try:
+                msg.audio_file.delete(save=False)
+            except Exception:
+                pass
+        msg.delete()
+        return JsonResponse({'success': True, 'message': 'Audio message deleted successfully'})
+    except CaregiverMessage.DoesNotExist:
+        return JsonResponse({'success': False, 'error': 'Message not found'}, status=404)
 
 def caregiver_view(request):
     user = get_active_user(request)
+    if not user:
+        return redirect('/?next=/caregiver/')
     lang = get_current_lang(request)
-    sarah, _ = User.objects.get_or_create(username="sarah", defaults={"first_name": "Sarah", "last_name": "Vance"})
+    # For caregiver logs, use Sarah as the caregiver if logged-in user is elderly
+    if hasattr(user, 'profile') and user.profile.role == 'caregiver':
+        caregiver_user = user
+        # Use the specifically linked patient; fall back to any elderly user
+        patient_user = (user.profile.linked_patient
+                        or User.objects.filter(profile__role='elderly').first()
+                        or user)
+    else:
+        patient_user = user
+        caregiver_user = User.objects.filter(username='sarah').first() or user
 
     if request.method == 'POST':
         mood = request.POST.get('mood', 'Bright & Peaceful')
@@ -232,19 +367,17 @@ def caregiver_view(request):
         notes = request.POST.get('notes', '')
 
         CaregiverLog.objects.create(
-            caregiver=sarah,
-            patient=user,
+            caregiver=caregiver_user,
+            patient=patient_user,
             mood=mood,
             hydration_status=hydration,
             notes=notes
         )
         return redirect('caregiver')
 
-    game_sessions = list(GameSession.objects.filter(user=user)[:10])
+    game_sessions = list(GameSession.objects.filter(user=patient_user)[:10])
     localize_game_sessions(game_sessions, lang)
-    caregiver_logs = CaregiverLog.objects.filter(patient=user)[:5]
-    latest_log = caregiver_logs.first()
-    caregiver_logs = list(CaregiverLog.objects.filter(patient=user)[:5])
+    caregiver_logs = list(CaregiverLog.objects.filter(patient=patient_user)[:5])
     
     mood_map = {
         'Bright & Peaceful (Sunny disposition)': 'mood_opt_bright',
@@ -258,8 +391,8 @@ def caregiver_view(request):
     latest_log = caregiver_logs[0] if caregiver_logs else None
     if latest_log:
         latest_log.display_hydration = get_text('caregiver_hydration_default', lang)
-    memories_count = Memory.objects.filter(user=user).count()
-    next_reminder = Reminder.objects.filter(user=user, is_completed=False).first()
+    memories_count = Memory.objects.filter(user=patient_user).count()
+    next_reminder = Reminder.objects.filter(user=patient_user, is_completed=False).first()
     if next_reminder:
         localize_reminders_and_memories([next_reminder], None, lang)
 
@@ -273,6 +406,8 @@ def caregiver_view(request):
         get_text('days_today_wednesday', lang),
     ]
 
+    sent_messages = CaregiverMessage.objects.filter(caregiver=user).order_by('-created_at')[:10] if _is_caregiver(user) else []
+
     context = {
         'game_sessions': game_sessions,
         'caregiver_logs': caregiver_logs,
@@ -280,6 +415,10 @@ def caregiver_view(request):
         'memories_count': memories_count,
         'next_reminder': next_reminder,
         'chart_days_json': json.dumps(chart_days, ensure_ascii=False),
+        'patient_user': patient_user,
+        'patient_name': (patient_user.first_name or patient_user.username).split()[0] if patient_user else 'Patient',
+        'caregiver_display_name': (user.first_name or user.username).split()[0] if _is_caregiver(user) else '',
+        'sent_messages': sent_messages,
     }
     return render(request, 'caregiver.html', context)
 
@@ -292,6 +431,8 @@ def save_game_api(request):
     try:
         data = json.loads(request.body)
         user = get_active_user(request)
+        if not user:
+            return JsonResponse({'success': False, 'error': 'Not authenticated'}, status=401)
 
         session = GameSession.objects.create(
             user=user,
@@ -313,6 +454,8 @@ def save_game_api(request):
 def toggle_reminder_api(request, reminder_id):
     try:
         user = get_active_user(request)
+        if not user:
+            return JsonResponse({'success': False, 'error': 'Not authenticated'}, status=401)
         reminder = get_object_or_404(Reminder, id=reminder_id, user=user)
         reminder.is_completed = not reminder.is_completed
         reminder.save()
@@ -406,6 +549,7 @@ def register_view(request):
         preferred_lang = request.POST.get('preferred_language', lang).strip()
         password = request.POST.get('password', '').strip()
         confirm_password = request.POST.get('confirm_password', '').strip()
+        patient_code_input = request.POST.get('patient_code', '').strip().upper()
 
         if not username or not password:
             error = get_text('login_error_invalid', lang)
@@ -413,16 +557,30 @@ def register_view(request):
             error = get_text('register_error_password_match', lang)
         elif User.objects.filter(username=username).exists():
             error = get_text('register_error_user_exists', lang)
+        elif role == 'caregiver' and patient_code_input and not UserProfile.objects.filter(patient_code=patient_code_input, role='elderly').exists():
+            error = get_text('register_error_invalid_code', lang)
         else:
             user = User.objects.create_user(username=username, password=password, first_name=full_name)
             avatar = "/static/images/stitch/img_570dff029353.jpg" if role == 'caregiver' else "/static/images/stitch/img_a3312d477143.jpg"
+
+            linked_patient = None
+            new_patient_code = ''
+            if role == 'elderly':
+                new_patient_code = generate_patient_code()
+            elif role == 'caregiver' and patient_code_input:
+                patient_profile = UserProfile.objects.filter(patient_code=patient_code_input, role='elderly').first()
+                if patient_profile:
+                    linked_patient = patient_profile.user
+
             UserProfile.objects.create(
                 user=user,
                 role=role,
                 preferred_language=preferred_lang,
                 companion_name=full_name or username,
                 caregiver_name="Family Caregiver" if role == 'elderly' else full_name,
-                avatar_url=avatar
+                avatar_url=avatar,
+                patient_code=new_patient_code,
+                linked_patient=linked_patient
             )
             login(request, user)
             request.session['language'] = preferred_lang
@@ -435,3 +593,13 @@ def register_view(request):
 def logout_view(request):
     logout(request)
     return redirect('login')
+
+def db_version(request):
+    """Test endpoint to verify database connection (Neon PostgreSQL or SQLite)."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT version();")
+            version = cursor.fetchone()[0]
+        return JsonResponse({"version": version, "database": connection.vendor})
+    except Exception as e:
+        return JsonResponse({"error": str(e), "database": connection.vendor}, status=500)

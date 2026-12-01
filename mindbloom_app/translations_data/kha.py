@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 KHA_TRANSLATIONS = {
     "brand_name": "MindBloom",
     "nav_home": "Ing",
@@ -372,4 +372,10 @@ KHA_TRANSLATIONS = {
     "role_elderly_badge": "Kiba Tymmen",
     "role_caregiver_badge": "Nongsumar",
     "portal_switch_prompt": "Kylla sha kawei pat ka bynta longiing",
+    "register_error_invalid_code": "Patient code not found. Please ask your patient for their 6-character code.",
+    "patient_code_label": "Patient Code (optional)",
+    "patient_code_placeholder": "e.g. AB12CD - ask your patient",
+    "patient_code_hint": "Enter the 6-character code shown on your patient's Home page. You can also link later.",
+    "your_patient_code_label": "Your Patient Code",
+    "your_patient_code_hint": "Share this code with your caregiver so they can link to your account.",
 }

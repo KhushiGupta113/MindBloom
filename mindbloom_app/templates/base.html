@@ -198,25 +198,32 @@
           </div>
           <div class="flex items-center gap-1.5">
             <span class="text-lg sm:text-xl font-headline font-bold text-primary tracking-tight">{{ T.brand_name }}</span>
-            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-secondary-container text-primary">NER</span>
             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-secondary-container text-primary">{{ T.ner_badge|default:"NER" }}</span>
           </div>
         </a>
 
-        <!-- Primary Navigation Links (Concise, single-line) -->
+        <!-- Primary Navigation Links (role-aware) -->
         <nav class="hidden md:flex items-center gap-1 lg:gap-2">
-          <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
-            {{ T.nav_home }}
-          </a>
-          <a href="{% url 'games_library' %}" class="{% if 'game' in request.resolver_match.url_name %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
-            {{ T.nav_games }}
-          </a>
-          <a href="{% url 'memories' %}" class="{% if request.resolver_match.url_name == 'memories' %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
-            {{ T.nav_memories }}
-          </a>
-          <a href="{% url 'caregiver' %}" class="{% if request.resolver_match.url_name == 'caregiver' %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
-            {{ T.nav_caregiver }}
-          </a>
+          {% if CURRENT_PROFILE and CURRENT_PROFILE.role == 'caregiver' %}
+            {# Caregiver nav: only Dashboard link #}
+            <a href="{% url 'caregiver' %}" class="{% if request.resolver_match.url_name == 'caregiver' %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
+              {{ T.nav_caregiver }}
+            </a>
+          {% else %}
+            {# Elderly / guest nav #}
+            <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
+              {{ T.nav_home }}
+            </a>
+            <a href="{% url 'games_library' %}" class="{% if 'game' in request.resolver_match.url_name %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
+              {{ T.nav_games }}
+            </a>
+            <a href="{% url 'memories' %}" class="{% if request.resolver_match.url_name == 'memories' %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
+              {{ T.nav_memories }}
+            </a>
+            <a href="{% url 'caregiver' %}" class="{% if request.resolver_match.url_name == 'caregiver' %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
+              {{ T.nav_caregiver }}
+            </a>
+          {% endif %}
         </nav>
       </div>
 
@@ -252,13 +259,13 @@
         <!-- Text Size Control -->
         <button id="textSizeBtn" title="{{ T.text_size }}" class="h-9 px-2.5 rounded-full bg-surface-container-low hover:bg-surface-container transition-colors flex items-center gap-1 border border-outline-variant text-xs font-medium text-on-surface">
           <span class="material-symbols-outlined text-primary text-base">format_size</span>
-          <span class="hidden xl:inline text-xs">{{ T.text_size }}</span>
+          <span class="hidden 2xl:inline text-xs">{{ T.text_size }}</span>
         </button>
 
         <!-- Read Aloud Trigger -->
         <button id="readAloudBtn" title="{{ T.read_aloud }}" class="h-9 px-2.5 rounded-full bg-surface-container-low hover:bg-surface-container transition-colors flex items-center gap-1 border border-outline-variant text-xs font-semibold text-primary">
           <span class="material-symbols-outlined text-primary text-base">volume_up</span>
-          <span class="hidden xl:inline text-xs">{{ T.read_aloud }}</span>
+          <span class="hidden 2xl:inline text-xs">{{ T.read_aloud }}</span>
         </button>
 
         <!-- Need a Hand? Assistance Trigger -->
@@ -270,13 +277,13 @@
         <!-- Authentication / Profile & Controls -->
         {% if request.user.is_authenticated and CURRENT_PROFILE %}
           <!-- Role Badge -->
-          <span class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold {% if CURRENT_PROFILE.role == 'caregiver' %}bg-tertiary-fixed text-tertiary{% else %}bg-secondary-fixed text-primary{% endif %}">
+          <span class="hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap {% if CURRENT_PROFILE.role == 'caregiver' %}bg-tertiary-fixed text-tertiary{% else %}bg-secondary-fixed text-primary{% endif %}">
             <span class="material-symbols-outlined text-xs">{% if CURRENT_PROFILE.role == 'caregiver' %}volunteer_activism{% else %}elderly{% endif %}</span>
             <span>{% if CURRENT_PROFILE.role == 'caregiver' %}{{ T.role_caregiver_badge }}{% else %}{{ T.role_elderly_badge }}{% endif %}</span>
           </span>
 
           <!-- Profile Switcher Avatar -->
-          <div class="relative inline-block ml-0.5">
+          <div class="relative inline-block ml-0.5 flex-shrink-0">
             {% if CURRENT_PROFILE.role == 'caregiver' %}
               <a href="{% url 'switch_profile' 'eleanor' %}" 
                  title="{{ T.portal_switch_prompt }}: Eleanor"
@@ -287,11 +294,11 @@
               </a>
             {% else %}
               <a href="{% url 'switch_profile' 'sarah' %}" 
-                 title="{{ T.portal_switch_prompt }}: Sarah"
+                 title="{{ CURRENT_PROFILE.companion_name|default:request.user.username }} • {{ T.portal_switch_prompt }}: Sarah"
                  class="flex items-center gap-1 p-0.5 rounded-full border-2 border-surface-container-high hover:border-primary hover:scale-105 transition-all">
                 <img class="w-8 h-8 rounded-full object-cover" 
                      src="{% static 'images/stitch/img_a3312d477143.jpg' %}" 
-                     alt="Eleanor Vance">
+                     alt="{{ CURRENT_PROFILE.companion_name|default:request.user.username }}">
               </a>
             {% endif %}
           </div>
@@ -299,9 +306,9 @@
           <!-- Sign Out Button -->
           <a href="{% url 'logout' %}" 
              title="{{ T.sign_out_btn }}"
-             class="h-9 px-2 sm:px-2.5 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-error transition-colors flex items-center gap-1 border border-outline-variant text-xs font-semibold">
+             class="h-9 px-2.5 sm:px-3 rounded-full bg-surface-container-low hover:bg-error-container/40 text-on-surface hover:text-error transition-colors flex items-center gap-1 border border-outline-variant text-xs font-semibold whitespace-nowrap flex-shrink-0">
             <span class="material-symbols-outlined text-base">logout</span>
-            <span class="hidden xl:inline">{{ T.sign_out_btn }}</span>
+            <span class="hidden sm:inline">{{ T.sign_out_btn }}</span>
           </a>
         {% else %}
           <!-- Guest / Sign In & Register Buttons -->
@@ -323,22 +330,31 @@
 
   <!-- Mobile Secondary Navigation Bar -->
   <div class="md:hidden bg-surface-container border-b border-outline-variant px-4 py-2 flex items-center justify-around text-xs font-semibold">
-    <a href="{% url 'home' %}" class="flex flex-col items-center gap-0.5 {% if request.resolver_match.url_name == 'home' %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
-      <span class="material-symbols-outlined text-xl">home</span>
-      <span>{{ T.nav_home }}</span>
-    </a>
-    <a href="{% url 'games_library' %}" class="flex flex-col items-center gap-0.5 {% if 'game' in request.resolver_match.url_name %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
-      <span class="material-symbols-outlined text-xl">extension</span>
-      <span>{{ T.nav_games }}</span>
-    </a>
-    <a href="{% url 'memories' %}" class="flex flex-col items-center gap-0.5 {% if request.resolver_match.url_name == 'memories' %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
-      <span class="material-symbols-outlined text-xl">photo_library</span>
-      <span>{{ T.nav_memories }}</span>
-    </a>
-    <a href="{% url 'caregiver' %}" class="flex flex-col items-center gap-0.5 {% if request.resolver_match.url_name == 'caregiver' %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
-      <span class="material-symbols-outlined text-xl">favorite</span>
-      <span>{{ T.nav_caregiver }}</span>
-    </a>
+    {% if CURRENT_PROFILE and CURRENT_PROFILE.role == 'caregiver' %}
+      {# Caregiver mobile nav: only Dashboard #}
+      <a href="{% url 'caregiver' %}" class="flex flex-col items-center gap-0.5 {% if request.resolver_match.url_name == 'caregiver' %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-xl">volunteer_activism</span>
+        <span>{{ T.nav_caregiver }}</span>
+      </a>
+    {% else %}
+      {# Elderly / guest mobile nav #}
+      <a href="{% url 'home' %}" class="flex flex-col items-center gap-0.5 {% if request.resolver_match.url_name == 'home' %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-xl">home</span>
+        <span>{{ T.nav_home }}</span>
+      </a>
+      <a href="{% url 'games_library' %}" class="flex flex-col items-center gap-0.5 {% if 'game' in request.resolver_match.url_name %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-xl">extension</span>
+        <span>{{ T.nav_games }}</span>
+      </a>
+      <a href="{% url 'memories' %}" class="flex flex-col items-center gap-0.5 {% if request.resolver_match.url_name == 'memories' %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-xl">photo_library</span>
+        <span>{{ T.nav_memories }}</span>
+      </a>
+      <a href="{% url 'caregiver' %}" class="flex flex-col items-center gap-0.5 {% if request.resolver_match.url_name == 'caregiver' %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-xl">favorite</span>
+        <span>{{ T.nav_caregiver }}</span>
+      </a>
+    {% endif %}
   </div>
 
   <!-- ========================================== -->
@@ -397,7 +413,6 @@
         <div class="flex items-center justify-center md:justify-start gap-2">
           <span class="material-symbols-outlined text-primary text-xl" style="font-variation-settings: 'FILL' 1;">spa</span>
           <span class="font-headline font-bold text-lg text-primary">{{ T.brand_name }}</span>
-          <span class="text-xs bg-secondary-container text-primary font-semibold px-2 py-0.5 rounded-full">NER Platform</span>
           <span class="text-xs bg-secondary-container text-primary font-semibold px-2 py-0.5 rounded-full">{{ T.ner_badge|default:"NER Platform" }}</span>
         </div>
         <p class="text-sm text-on-surface-variant max-w-lg">
@@ -409,13 +424,17 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-center gap-4 text-sm text-on-surface-variant">
-        <a href="{% url 'home' %}" class="hover:text-primary transition-colors">{{ T.nav_home }}</a>
-        <span>•</span>
-        <a href="{% url 'games_library' %}" class="hover:text-primary transition-colors">{{ T.nav_games }}</a>
-        <span>•</span>
-        <a href="{% url 'memories' %}" class="hover:text-primary transition-colors">{{ T.nav_memories }}</a>
-        <span>•</span>
-        <a href="{% url 'caregiver' %}" class="hover:text-primary transition-colors">{{ T.nav_caregiver }}</a>
+        {% if CURRENT_PROFILE and CURRENT_PROFILE.role == 'caregiver' %}
+          <a href="{% url 'caregiver' %}" class="hover:text-primary transition-colors">{{ T.nav_caregiver }}</a>
+        {% else %}
+          <a href="{% url 'home' %}" class="hover:text-primary transition-colors">{{ T.nav_home }}</a>
+          <span>•</span>
+          <a href="{% url 'games_library' %}" class="hover:text-primary transition-colors">{{ T.nav_games }}</a>
+          <span>•</span>
+          <a href="{% url 'memories' %}" class="hover:text-primary transition-colors">{{ T.nav_memories }}</a>
+          <span>•</span>
+          <a href="{% url 'caregiver' %}" class="hover:text-primary transition-colors">{{ T.nav_caregiver }}</a>
+        {% endif %}
       </div>
 
     </div>

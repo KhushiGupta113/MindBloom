@@ -12,6 +12,24 @@
   .active-play-card {
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
+  .card-flip {
+    perspective: 1000px;
+    cursor: pointer;
+  }
+  .card-inner {
+    transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    transform-style: preserve-3d;
+  }
+  .card-flip.is-flipped .card-inner {
+    transform: rotateY(180deg);
+  }
+  .card-front, .card-back {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .card-back {
+    transform: rotateY(180deg);
+  }
 </style>
 {% endblock %}
 
@@ -69,7 +87,6 @@
           <span class="material-symbols-outlined text-lg" id="step1Icon">check</span>
         </div>
         <div>
-          <p class="text-xs text-on-surface-variant">Step 1</p>
           <p class="text-xs text-on-surface-variant">{{ T.step_1 }}</p>
           <p class="text-sm font-bold text-on-surface">{{ T.step_1_observed }}</p>
         </div>
@@ -83,7 +100,6 @@
           2
         </div>
         <div>
-          <span class="text-xs font-bold text-tertiary uppercase tracking-wider">Current Step</span>
           <span class="text-xs font-bold text-tertiary uppercase tracking-wider">{{ T.current_step }}</span>
           <p class="font-headline font-bold text-base text-on-surface" id="step2Instructions">
             {{ T.step_2_your_turn }}
@@ -99,7 +115,6 @@
           3
         </div>
         <div>
-          <p class="text-xs text-on-surface-variant">Step 3</p>
           <p class="text-xs text-on-surface-variant">{{ T.step_3 }}</p>
           <p class="text-sm font-medium text-on-surface">{{ T.step_3_celebration }}</p>
         </div>
@@ -228,23 +243,49 @@
     const container = document.getElementById('choicesGrid');
     container.innerHTML = '';
 
-    SEQUENCE_ITEMS.forEach((item) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `bg-surface-container-lowest hover:bg-surface-container-low border-2 border-outline-variant rounded-2xl p-4 flex flex-col items-center text-center calm-card-elevation transition-all active:scale-95 group focus:ring-4 focus:ring-primary-container`;
+    SEQUENCE_ITEMS.forEach((item, idx) => {
+      const cardEl = document.createElement('div');
+      cardEl.className = 'card-flip min-h-[220px] sm:min-h-[240px]';
+      cardEl.dataset.id = item.id;
       
-      btn.innerHTML = `
-        <div class="w-20 h-20 rounded-xl overflow-hidden bg-surface-container mb-3 border border-outline-variant">
-          <img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform">
+      cardEl.innerHTML = `
+        <div class="card-inner relative w-full h-full min-h-[220px] sm:min-h-[240px]">
+          <!-- Card Front: Face Down / Turned Around (No options written) -->
+          <button type="button" class="card-front absolute inset-0 w-full h-full bg-[#FFFDF9] hover:bg-surface-container border-2 border-outline-variant rounded-2xl p-4 flex flex-col items-center justify-between calm-card-elevation transition-all group focus:ring-4 focus:ring-primary-container cursor-pointer">
+            <div class="w-16 h-16 rounded-full bg-surface-container-high flex items-center justify-center text-primary group-hover:scale-105 transition-transform mt-3">
+              <span class="material-symbols-outlined text-3xl" style="font-variation-settings: 'FILL' 1;">spa</span>
+            </div>
+            <div class="text-center my-2">
+              <span class="font-headline font-semibold text-sm text-on-surface-variant">${tr('tile', 'Tile')} ${idx + 1}</span>
+            </div>
+            <span class="text-xs text-primary font-semibold px-3 py-1 rounded-full bg-secondary-container flex items-center gap-1 mb-2">
+              <span class="material-symbols-outlined text-xs">touch_app</span>
+              <span>${tr('tap_to_turn', 'Tap to Turn')}</span>
+            </span>
+          </button>
+
+          <!-- Card Back: Flipped / Revealed Image & Option -->
+          <div class="card-back absolute inset-0 w-full h-full bg-[#FFFDF9] border-2 border-primary rounded-2xl p-3 flex flex-col items-center justify-between calm-card-elevation shadow-md">
+            <div class="w-full flex items-center justify-between px-1">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-primary text-xs font-bold">
+                <span class="material-symbols-outlined text-xs">check_circle</span>
+                <span>${tr('selected_check', 'Selected ✓')}</span>
+              </span>
+              <span class="material-symbols-outlined text-primary text-base">spa</span>
+            </div>
+            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-surface-container my-1 border border-outline-variant flex items-center justify-center">
+              <img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover rounded-lg">
+            </div>
+            <div class="text-center">
+              <h4 class="font-headline font-bold text-sm text-primary">${item.name}</h4>
+              <p class="text-[11px] text-on-surface-variant">${item.desc}</p>
+            </div>
+          </div>
         </div>
-        <h4 class="font-headline font-bold text-sm text-on-surface">${item.name}</h4>
-        <span class="text-xs text-primary font-semibold mt-2 px-3 py-1 rounded-full bg-secondary-container">
-          ${tr('tap_to_turn', 'Tap to Choose')}
-        </span>
       `;
 
-      btn.addEventListener('click', () => handleChoiceClick(item, btn));
-      container.appendChild(btn);
+      cardEl.addEventListener('click', () => handleChoiceClick(item, cardEl));
+      container.appendChild(cardEl);
     });
   }
 
@@ -263,6 +304,16 @@
             card.classList.remove('honey-glow', 'scale-105');
           }, 700);
         }
+
+        // Also flip the corresponding choice tile briefly during demo
+        const choiceCard = document.querySelector(`#choicesGrid .card-flip[data-id="${item.id}"]`);
+        if (choiceCard) {
+          choiceCard.classList.add('is-flipped', 'honey-glow');
+          setTimeout(() => {
+            choiceCard.classList.remove('is-flipped', 'honey-glow');
+          }, 700);
+        }
+
         if (idx === currentSequence.length - 1) {
           setTimeout(() => {
             isDemonstrating = false;
@@ -273,8 +324,12 @@
     });
   }
 
-  function handleChoiceClick(item, btn) {
+  function handleChoiceClick(item, cardEl) {
     if (isDemonstrating) return;
+    if (cardEl.classList.contains('is-flipped')) return;
+
+    // Flip the tile!
+    cardEl.classList.add('is-flipped');
 
     const expectedItem = currentSequence[userPicks.length];
     playGentleChime('tap');
@@ -297,6 +352,8 @@
       banner.textContent = tr('sequence_retry_msg', "Take your time! Let's listen to the morning rhythm one more time.");
       setTimeout(() => {
         userPicks = [];
+        // Flip all cards back face-down
+        document.querySelectorAll('#choicesGrid .card-flip').forEach(c => c.classList.remove('is-flipped'));
         renderTargetSequence();
         playSequenceDemo();
       }, 1500);

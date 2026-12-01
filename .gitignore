@@ -5,10 +5,14 @@ __pycache__/
 
 # Environments
 .env
+.env.local
 .venv
 env/
 venv/
 ENV/
+
+# User uploaded media
+media/
 
 # IDE / Editor files
 .vscode/

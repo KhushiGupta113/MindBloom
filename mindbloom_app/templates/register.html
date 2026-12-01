@@ -134,6 +134,20 @@
         </div>
       </div>
 
+      <!-- Patient Code Field (shown only for Caregiver role) -->
+      <div class="space-y-1.5" id="patientCodeField" style="display:none;">
+        <label for="patient_code" class="block text-sm font-semibold text-on-surface">
+          {{ T.patient_code_label }}
+        </label>
+        <div class="relative">
+          <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-xl">link</span>
+          <input type="text" id="patient_code" name="patient_code" maxlength="10"
+                 placeholder="{{ T.patient_code_placeholder }}"
+                 class="w-full h-12 pl-11 pr-4 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all uppercase">
+        </div>
+        <p class="text-xs text-on-surface-variant">{{ T.patient_code_hint }}</p>
+      </div>
+
       <!-- Submit Button -->
       <button type="submit" class="w-full h-12 py-3 rounded-2xl bg-primary hover:bg-primary-container text-on-primary text-base font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer">
         <span class="material-symbols-outlined text-xl">how_to_reg</span>
@@ -154,4 +168,18 @@
 
   </div>
 </main>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  // Show patient code field only when Caregiver role is selected
+  const roleInputs = document.querySelectorAll('input[name="role"]');
+  const codeField = document.getElementById('patientCodeField');
+  function toggleCodeField() {
+    const selected = document.querySelector('input[name="role"]:checked');
+    codeField.style.display = (selected && selected.value === 'caregiver') ? 'block' : 'none';
+  }
+  roleInputs.forEach(r => r.addEventListener('change', toggleCodeField));
+  toggleCodeField();
+</script>
 {% endblock %}

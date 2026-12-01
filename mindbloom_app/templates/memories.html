@@ -107,7 +107,11 @@
           <!-- Photo Card -->
           <div class="p-3 sm:p-4 rounded-xl border border-outline-variant bg-[#FFFDF9] mb-5">
             <div class="aspect-[16/10] overflow-hidden rounded-lg relative bg-surface-container">
-              <img src="{{ memory.image_url }}" alt="{{ memory.display_title|default:memory.title }}" class="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300">
+              {% if memory.image_file %}
+                <img src="{{ memory.image_file.url }}" alt="{{ memory.display_title|default:memory.title }}" class="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300">
+              {% else %}
+                <img src="{{ memory.image_url }}" alt="{{ memory.display_title|default:memory.title }}" class="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300">
+              {% endif %}
             </div>
             <p class="font-script text-xl text-[#423F37] mt-3 px-2 leading-snug">
               " {{ memory.display_location|default:memory.location }} "
@@ -153,20 +157,16 @@
             <div class="flex items-center justify-between pt-2 border-t border-outline-variant text-xs font-semibold text-on-surface-variant">
               <span class="text-tertiary flex items-center gap-1">
                 <span class="material-symbols-outlined text-base">favorite</span>
-                <span>Eleanor's cherished memory</span>
                 <span>{{ T.eleanor_cherished_memory }}</span>
               </span>
-              <span class="text-outline">Preserved with love</span>
               <span class="text-outline">{{ T.preserved_with_love }}</span>
             </div>
           </div>
         </article>
       {% empty %}
         <div class="text-center py-12 bg-surface-container-lowest rounded-2xl border border-outline-variant p-8">
-          <p class="text-lg text-on-surface-variant">No memories found in this section yet.</p>
           <p class="text-lg text-on-surface-variant">{{ T.no_memories_found }}</p>
           <button onclick="openAddMemoryModal()" class="mt-4 px-6 py-2.5 rounded-xl bg-primary text-on-primary font-bold">
-            + Add First Memory
             {{ T.add_first_memory }}
           </button>
         </div>
@@ -176,27 +176,55 @@
     <!-- Right Column: Sidebar Features (Span 4) -->
     <div class="lg:col-span-4 space-y-6">
       
-      <!-- Sarah's Postcard Audio Card -->
+      <!-- Audio Messages from Caregiver -->
       <div class="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 paper-shadow space-y-4">
-        <div class="flex items-center gap-3">
-          <img src="{% static 'images/stitch/img_a3312d477143.jpg' %}" alt="Sarah and Eleanor" class="w-14 h-14 rounded-full object-cover border-2 border-surface-bright">
+        <div class="flex items-center gap-3 mb-2">
+          <span class="p-2 rounded-xl bg-secondary-container text-primary">
+            <span class="material-symbols-outlined text-2xl">voicemail</span>
+          </span>
           <div>
-            <h3 class="font-headline font-bold text-lg text-on-surface">{{ T.sarah_postcard_title }}</h3>
-            <span class="text-xs text-on-surface-variant">Sent yesterday afternoon</span>
-            <span class="text-xs text-on-surface-variant">{{ T.sent_yesterday_afternoon }}</span>
+            <h3 class="font-headline font-bold text-lg text-on-surface">{{ ACTIVE_CAREGIVER_NAME }}'s Audio Messages</h3>
+            <span class="text-xs text-on-surface-variant">Recorded with love for you</span>
           </div>
         </div>
 
-        <p class="text-sm text-on-surface-variant italic leading-relaxed">
-          {{ T.sarah_postcard_quote }}
-        </p>
-
-        <button onclick="speakPageText('Ma, listening to you talk about St Ives always makes me smile. I am bringing your old photo album when I visit this Saturday! Have a warm cup of tea.'); playGentleChime('chime');" 
-                class="w-full py-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-primary font-bold text-sm flex items-center justify-center gap-2">
-          <span class="material-symbols-outlined text-lg">play_arrow</span>
-          <span>Play Sarah's Audio Note (0:35)</span>
-          <span>{{ T.play_sarah_audio_note }}</span>
-        </button>
+        {% if received_messages %}
+          {% for msg in received_messages %}
+          <div id="receivedMsg-{{ msg.id }}" class="flex items-center gap-3 p-3 rounded-xl bg-surface-container border border-outline-variant transition-all duration-300">
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-on-surface truncate">{{ msg.label|default:"Voice Greeting" }}</p>
+              <p class="text-xs text-on-surface-variant">{{ msg.caregiver.first_name|default:msg.caregiver.username }} &bull; {{ msg.created_at|date:"M d, h:i A" }}</p>
+            </div>
+            {% if msg.audio_file %}
+            <audio controls class="h-8 max-w-[130px]" style="min-width:100px;">
+              <source src="{{ msg.audio_file.url }}" type="audio/webm">
+              <source src="{{ msg.audio_file.url }}" type="audio/ogg">
+            </audio>
+            {% endif %}
+            <button onclick="deleteAudioMessage({{ msg.id }}, 'receivedMsg-{{ msg.id }}')" title="Delete message"
+                    class="p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-surface-container-high transition-colors shrink-0">
+              <span class="material-symbols-outlined text-base">delete</span>
+            </button>
+          </div>
+          {% endfor %}
+        {% else %}
+          {% if CURRENT_PROFILE and CURRENT_PROFILE.companion_name == 'Eleanor Vance' and ACTIVE_CAREGIVER_NAME == 'Sarah' %}
+            <p class="text-sm text-on-surface-variant italic">{{ T.sarah_postcard_quote }}</p>
+            <button onclick="speakPageText('Ma, I am thinking of you today. Have a warm cup of tea!'); playGentleChime('chime');"
+                    class="w-full py-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-primary font-bold text-sm flex items-center justify-center gap-2">
+              <span class="material-symbols-outlined text-lg">play_arrow</span>
+              <span>{{ T.play_sarah_audio_note }}</span>
+            </button>
+          {% else %}
+            <div class="py-4 text-center space-y-2">
+              <span class="material-symbols-outlined text-3xl text-primary/40">graphic_eq</span>
+              <p class="text-sm font-semibold text-on-surface">No audio messages yet</p>
+              <p class="text-xs text-on-surface-variant leading-relaxed">
+                When {{ ACTIVE_CAREGIVER_NAME }} sends a voice greeting, it will appear here so you can listen anytime.
+              </p>
+            </div>
+          {% endif %}
+        {% endif %}
       </div>
 
       <!-- Quick Add Prompt Banner -->
@@ -206,11 +234,9 @@
           <span>{{ T.preserve_new_memory }}</span>
         </div>
         <p class="text-sm text-on-surface-variant leading-relaxed">
-          Do you remember a favourite song, holiday, or family recipe? Add it to your scrapbook with a photograph and voice story.
           {{ T.remember_song_recipe }}
         </p>
         <button onclick="openAddMemoryModal()" class="w-full py-3 rounded-xl bg-primary text-on-primary font-bold text-sm flex items-center justify-center gap-2 shadow hover:bg-primary-container">
-          <span>+ Add Memory to Scrapbook</span>
           <span>{{ T.add_memory_to_scrapbook }}</span>
         </button>
       </div>
@@ -237,7 +263,7 @@
       {{ T.modal_add_sub }}
     </p>
 
-    <form method="POST" action="{% url 'add_memory' %}" class="space-y-4">
+    <form method="POST" action="{% url 'add_memory' %}" enctype="multipart/form-data" class="space-y-4">
       {% csrf_token %}
 
       <div>
@@ -277,18 +303,30 @@
 
       <div>
         <label class="block text-xs font-bold text-on-surface uppercase mb-1">{{ T.modal_label_photo }}</label>
-        <select name="image_url" class="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest focus:ring-2 focus:ring-primary text-sm">
-          <option value="/static/images/stitch/img_6d9f6639cbef.jpg">Tea Garden Blossoms & Verandah</option>
-          <option value="/static/images/stitch/img_3e85e15af82d.jpg">Cornwall Seaside Harbour</option>
-          <option value="/static/images/stitch/img_5fbd5f53370d.jpg">Family Birthday Lawn Party</option>
-          <option value="/static/images/stitch/img_28b47bd11b77.jpg">Wedding Bells & Rose Petals</option>
-          <option value="/static/images/stitch/img_3f33aedd8b33.jpg">Village Silk Weaving Loom</option>
-          <option value="/static/images/stitch/img_6d9f6639cbef.jpg">{{ T.photo_opt_tea }}</option>
-          <option value="/static/images/stitch/img_3e85e15af82d.jpg">{{ T.photo_opt_cornwall }}</option>
-          <option value="/static/images/stitch/img_5fbd5f53370d.jpg">{{ T.photo_opt_birthday }}</option>
-          <option value="/static/images/stitch/img_28b47bd11b77.jpg">{{ T.photo_opt_wedding }}</option>
-          <option value="/static/images/stitch/img_3f33aedd8b33.jpg">{{ T.photo_opt_loom }}</option>
-        </select>
+        <!-- Upload your own photo -->
+        <div id="photoUploadArea" class="relative border-2 border-dashed border-outline-variant rounded-xl p-4 bg-surface-container-lowest hover:border-primary transition-all cursor-pointer"
+             onclick="document.getElementById('photoFileInput').click()">
+          <div id="photoUploadPrompt" class="flex flex-col items-center gap-2 text-center">
+            <span class="material-symbols-outlined text-3xl text-primary">add_photo_alternate</span>
+            <p class="text-sm font-semibold text-on-surface">{{ T.upload_photo_label|default:"Upload a photo" }}</p>
+            <p class="text-xs text-on-surface-variant">{{ T.upload_photo_hint|default:"JPG, PNG, WEBP - tap to browse" }}</p>
+          </div>
+          <img id="photoPreview" src="" alt="Preview" class="hidden w-full max-h-40 object-cover rounded-lg mt-2">
+        </div>
+        <input type="file" id="photoFileInput" name="photo" accept="image/*" class="hidden"
+               onchange="previewPhoto(this)">
+        <!-- Or choose a sample -->
+        <details class="mt-2">
+          <summary class="text-xs text-on-surface-variant cursor-pointer hover:text-primary select-none">{{ T.or_use_sample|default:"Or pick a sample photo" }}</summary>
+          <select name="image_url" id="samplePhotoSelect" class="mt-2 w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest focus:ring-2 focus:ring-primary text-sm">
+            <option value="">- {{ T.none_use_upload|default:"None (use my uploaded photo)" }} -</option>
+            <option value="/static/images/stitch/img_6d9f6639cbef.jpg">{{ T.photo_opt_tea }}</option>
+            <option value="/static/images/stitch/img_3e85e15af82d.jpg">{{ T.photo_opt_cornwall }}</option>
+            <option value="/static/images/stitch/img_5fbd5f53370d.jpg">{{ T.photo_opt_birthday }}</option>
+            <option value="/static/images/stitch/img_28b47bd11b77.jpg">{{ T.photo_opt_wedding }}</option>
+            <option value="/static/images/stitch/img_3f33aedd8b33.jpg">{{ T.photo_opt_loom }}</option>
+          </select>
+        </details>
       </div>
 
       <div class="pt-4 flex items-center justify-end gap-3">
@@ -355,5 +393,64 @@
       icon.textContent = 'record_voice_over';
     }
   }
+</script>
+
+<script>
+  // Delete received audio message
+  async function deleteAudioMessage(msgId, cardId) {
+    if (!confirm('Are you sure you want to delete this voice message?')) return;
+    try {
+      const res = await fetch(`/api/delete-audio/${msgId}/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': '{{ csrf_token }}',
+        }
+      });
+      const data = await res.json();
+      if (data.success) {
+        const el = document.getElementById(cardId);
+        if (el) {
+          el.style.opacity = '0';
+          el.style.transform = 'scale(0.95)';
+          setTimeout(() => el.remove(), 250);
+        }
+      } else {
+        alert(data.error || 'Could not delete message');
+      }
+    } catch (e) {
+      alert('Error connecting to server to delete message');
+    }
+  }
+
+  // Photo upload preview
+  function previewPhoto(input) {
+    const preview = document.getElementById('photoPreview');
+    const prompt = document.getElementById('photoUploadPrompt');
+    if (input.files && input.files[0]) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        preview.src = e.target.result;
+        preview.classList.remove('hidden');
+        prompt.classList.add('hidden');
+        // Clear sample selection when a file is chosen
+        const sampleSelect = document.getElementById('samplePhotoSelect');
+        if (sampleSelect) sampleSelect.value = '';
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+  }
+  // If user picks a sample, clear the file input
+  document.addEventListener('DOMContentLoaded', () => {
+    const sampleSelect = document.getElementById('samplePhotoSelect');
+    if (sampleSelect) {
+      sampleSelect.addEventListener('change', () => {
+        if (sampleSelect.value) {
+          document.getElementById('photoFileInput').value = '';
+          document.getElementById('photoPreview').classList.add('hidden');
+          document.getElementById('photoUploadPrompt').classList.remove('hidden');
+        }
+      });
+    }
+  });
 </script>
 {% endblock %}
