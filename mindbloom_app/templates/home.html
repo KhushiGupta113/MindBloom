@@ -40,20 +40,14 @@
           {{ T.good_morning_sub }}
         </p>
 
-        <!-- Status Badges -->
-        <div class="flex flex-wrap items-center gap-3 pt-2">
-          <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-secondary-fixed text-on-secondary-fixed text-sm font-semibold">
-            <span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">check_circle</span>
-            <span>{{ T.tea_enjoyed }}</span>
-          </div>
-          <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container text-on-surface-variant text-sm font-medium">
-            <span class="material-symbols-outlined text-lg">schedule</span>
-            <span>{{ T.garden_stroll }}</span>
-          </div>
-          <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container text-on-surface-variant text-sm font-medium">
-            <span class="material-symbols-outlined text-lg text-primary">spa</span>
-            <span>{{ T.activities_ready }}</span>
-          </div>
+        <!-- Completed Reminder Badges (Max 4) -->
+        <div id="heroCompletedBadges" class="{% if not completed_reminders %}hidden {% endif %}flex flex-wrap items-center gap-3 pt-2">
+          {% for r in completed_reminders %}
+            <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-secondary-fixed text-on-secondary-fixed text-sm font-semibold">
+              <span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+              <span>{{ r.display_title|default:r.title }}</span>
+            </div>
+          {% endfor %}
         </div>
       </div>
 
@@ -286,21 +280,24 @@
           <p class="text-sm text-on-surface-variant">{{ T.gentle_flow_sub }}</p>
         </div>
       </div>
-      <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant">
+      <span id="scheduleDayPill" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant">
         {{ T.wednesday_schedule }}
       </span>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       {% for r in reminders %}
-        <div class="p-4 rounded-xl border {% if r.is_completed %}bg-surface-container-low border-outline-variant/60 opacity-80{% else %}bg-surface border-outline-variant{% endif %} flex items-center justify-between gap-4 transition-all">
+        <div data-reminder-id="{{ r.id }}"
+             data-reminder-title="{{ r.display_title|default:r.title }}"
+             data-completed="{% if r.is_completed %}true{% else %}false{% endif %}"
+             class="reminder-card p-4 rounded-xl border {% if r.is_completed %}bg-surface-container-low border-outline-variant/60 opacity-80{% else %}bg-surface border-outline-variant{% endif %} flex items-center justify-between gap-4 transition-all">
           <div class="flex items-center gap-4">
             <button onclick="toggleReminder({{ r.id }}, this)" 
-                    class="w-8 h-8 rounded-full border-2 {% if r.is_completed %}bg-primary border-primary text-on-primary{% else %}border-outline text-transparent hover:border-primary{% endif %} flex items-center justify-center transition-all">
+                    class="reminder-check-btn w-8 h-8 rounded-full border-2 {% if r.is_completed %}bg-primary border-primary text-on-primary{% else %}border-outline text-transparent hover:border-primary{% endif %} flex items-center justify-center transition-all">
               <span class="material-symbols-outlined text-lg">check</span>
             </button>
             <div>
-              <p class="text-base font-semibold {% if r.is_completed %}line-through text-on-surface-variant{% else %}text-on-surface{% endif %}">
+              <p class="reminder-title text-base font-semibold {% if r.is_completed %}line-through text-on-surface-variant{% else %}text-on-surface{% endif %}">
                 {{ r.display_title|default:r.title }}
               </p>
               <div class="flex items-center gap-2 text-xs text-on-surface-variant mt-0.5">
@@ -310,9 +307,9 @@
             </div>
           </div>
           {% if r.is_completed %}
-            <span class="text-xs px-2.5 py-1 rounded-full bg-secondary-container text-primary font-bold">{{ T.done }}</span>
+            <span class="reminder-status-pill text-xs px-2.5 py-1 rounded-full bg-secondary-container text-primary font-bold">{{ T.done }}</span>
           {% else %}
-            <span class="text-xs px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant">{{ T.upcoming }}</span>
+            <span class="reminder-status-pill text-xs px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant">{{ T.upcoming }}</span>
           {% endif %}
         </div>
       {% endfor %}
@@ -367,7 +364,41 @@
 
 {% block extra_scripts %}
 <script>
-  // Toggle Reminder via AJAX
+  const DONE_LABEL = "{{ T.done|escapejs }}";
+  const UPCOMING_LABEL = "{{ T.upcoming|escapejs }}";
+
+  function syncHeroCompletedBadges() {
+    const container = document.getElementById('heroCompletedBadges');
+    if (!container) return;
+    const completedCards = Array.from(document.querySelectorAll('.reminder-card[data-completed="true"]')).slice(0, 4);
+    container.innerHTML = '';
+
+    if (completedCards.length === 0) {
+      container.classList.add('hidden');
+      return;
+    }
+
+    container.classList.remove('hidden');
+    completedCards.forEach(card => {
+      const title = card.getAttribute('data-reminder-title') || '';
+      const pill = document.createElement('div');
+      pill.className = 'flex items-center gap-2 px-4 py-2 rounded-full bg-secondary-fixed text-on-secondary-fixed text-sm font-semibold';
+
+      const icon = document.createElement('span');
+      icon.className = 'material-symbols-outlined text-lg';
+      icon.style.fontVariationSettings = "'FILL' 1";
+      icon.textContent = 'check_circle';
+
+      const text = document.createElement('span');
+      text.textContent = title;
+
+      pill.appendChild(icon);
+      pill.appendChild(text);
+      container.appendChild(pill);
+    });
+  }
+
+  // Toggle Reminder via AJAX and update UI + hero badges immediately
   function toggleReminder(id, btn) {
     playGentleChime('tap');
     fetch(`/api/toggle-reminder/${id}/`, {
@@ -381,7 +412,42 @@
     .then(data => {
       if (data.success) {
         playGentleChime(data.is_completed ? 'success' : 'hint');
-        window.location.reload();
+        const card = btn.closest('.reminder-card');
+        if (card) {
+          const isDone = Boolean(data.is_completed);
+          card.setAttribute('data-completed', isDone ? 'true' : 'false');
+          const titleEl = card.querySelector('.reminder-title');
+          const statusEl = card.querySelector('.reminder-status-pill');
+
+          if (isDone) {
+            card.classList.remove('bg-surface', 'border-outline-variant');
+            card.classList.add('bg-surface-container-low', 'border-outline-variant/60', 'opacity-80');
+            btn.classList.remove('border-outline', 'text-transparent', 'hover:border-primary');
+            btn.classList.add('bg-primary', 'border-primary', 'text-on-primary');
+            if (titleEl) {
+              titleEl.classList.remove('text-on-surface');
+              titleEl.classList.add('line-through', 'text-on-surface-variant');
+            }
+            if (statusEl) {
+              statusEl.className = 'reminder-status-pill text-xs px-2.5 py-1 rounded-full bg-secondary-container text-primary font-bold';
+              statusEl.textContent = DONE_LABEL;
+            }
+          } else {
+            card.classList.remove('bg-surface-container-low', 'border-outline-variant/60', 'opacity-80');
+            card.classList.add('bg-surface', 'border-outline-variant');
+            btn.classList.remove('bg-primary', 'border-primary', 'text-on-primary');
+            btn.classList.add('border-outline', 'text-transparent', 'hover:border-primary');
+            if (titleEl) {
+              titleEl.classList.remove('line-through', 'text-on-surface-variant');
+              titleEl.classList.add('text-on-surface');
+            }
+            if (statusEl) {
+              statusEl.className = 'reminder-status-pill text-xs px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant';
+              statusEl.textContent = UPCOMING_LABEL;
+            }
+          }
+          syncHeroCompletedBadges();
+        }
       }
     })
     .catch(err => console.error("Toggle reminder error:", err));
@@ -458,10 +524,18 @@
     let lastWeatherText = 'Loading weather...';
     let lastLocationText = 'Locating...';
 
+    const scheduleDayEl = document.getElementById('scheduleDayPill');
+
     function renderPill() {
-      if (!pillEl) return;
-      const dateStr = getFormattedDate(new Date());
-      pillEl.textContent = `${dateStr} • ${lastWeatherText} • ${lastLocationText}`;
+      const now = new Date();
+      if (pillEl) {
+        const dateStr = getFormattedDate(now);
+        pillEl.textContent = `${dateStr} • ${lastWeatherText} • ${lastLocationText}`;
+      }
+      if (scheduleDayEl) {
+        const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(now);
+        scheduleDayEl.textContent = `${weekday} Schedule`;
+      }
     }
 
     async function fetchWeatherForCoords(lat, lon, fallbackLocationName) {

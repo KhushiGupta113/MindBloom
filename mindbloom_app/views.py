@@ -215,9 +215,11 @@ def home_view(request):
     memories_count = Memory.objects.filter(user=user).count()
 
     localize_reminders_and_memories(reminders, recent_memories, lang)
+    completed_reminders = [r for r in reminders if r.is_completed][:4]
 
     context = {
         'reminders': reminders,
+        'completed_reminders': completed_reminders,
         'pending_reminders_count': pending_reminders,
         'recent_memories': recent_memories,
         'memories_count': memories_count,
