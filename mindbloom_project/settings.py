@@ -95,7 +95,9 @@ if db_url.startswith('DATABASE_URL='):
     db_url = db_url[len('DATABASE_URL='):].strip()
 db_url = db_url.strip("'\"")
 
-if not db_url and os.environ.get('VERCEL'):
+import sys
+
+if not db_url and os.environ.get('VERCEL') and 'collectstatic' not in sys.argv:
     raise ImproperlyConfigured(
         "DATABASE_URL is not set. Run `neon link` in the project directory, or add it to .env.local / Vercel Environment Variables."
     )
