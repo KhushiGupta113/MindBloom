@@ -27,11 +27,11 @@
         <!-- Date & Weather Pill -->
         <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant text-sm font-medium">
           <span class="material-symbols-outlined text-primary text-lg">calendar_today</span>
-          <span>{{ T.home_date_weather }}</span>
+          <span id="liveStatusPill">{{ T.home_date_weather }}</span>
         </div>
 
         <!-- Main Reassuring Headline -->
-        <h1 class="font-headline font-bold text-3xl sm:text-4xl text-on-surface leading-tight">
+        <h1 id="heroGreeting" data-patient-name="{{ ACTIVE_PATIENT_NAME|escapejs }}" class="font-headline font-bold text-3xl sm:text-4xl text-on-surface leading-tight">
           {{ T.good_morning }}
         </h1>
 
@@ -338,7 +338,11 @@
       {% for m in recent_memories %}
         <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant calm-card-elevation overflow-hidden flex flex-col justify-between hover:border-primary transition-all">
           <div class="h-48 w-full overflow-hidden bg-surface-container relative">
-            <img src="{{ m.image_url }}" alt="{{ m.display_title|default:m.title }}" class="w-full h-full object-cover">
+            {% if m.image_file %}
+              <img src="{{ m.image_file.url }}" alt="{{ m.display_title|default:m.title }}" class="w-full h-full object-cover">
+            {% else %}
+              <img src="{{ m.image_url }}" alt="{{ m.display_title|default:m.title }}" class="w-full h-full object-cover">
+            {% endif %}
             <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-surface-container-lowest/90 backdrop-blur-sm text-xs font-semibold text-primary">
               {{ m.period }}
             </span>
@@ -351,7 +355,6 @@
           </div>
           <div class="p-5 pt-0 border-t border-surface-container flex items-center justify-between text-xs text-on-surface-variant">
             <span>{{ m.display_location|default:m.location }}</span>
-            <span class="text-primary font-semibold">{{ m.get_tag_display }}</span>
             <span class="text-primary font-semibold">{{ m.display_tag|default:m.get_tag_display }}</span>
           </div>
         </div>
@@ -403,5 +406,125 @@
       if (icon) icon.textContent = 'play_arrow';
     }
   }
+
+  // ---- Live Date, Weather, Location & Time-Aware Greeting ----
+  (function initLiveHeroBanner() {
+    const pillEl = document.getElementById('liveStatusPill');
+    const greetingEl = document.getElementById('heroGreeting');
+
+    function getFormattedDate(date) {
+      return new Intl.DateTimeFormat('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric'
+      }).format(date);
+    }
+
+    function updateTimeAwareGreeting() {
+      if (!greetingEl) return;
+      const hour = new Date().getHours();
+      let timePrefix = 'Good morning';
+      if (hour >= 12 && hour < 17) {
+        timePrefix = 'Good afternoon';
+      } else if (hour >= 17 || hour < 5) {
+        timePrefix = 'Good evening';
+      }
+
+      const currentText = greetingEl.textContent.trim();
+      if (/^Good\s+(morning|afternoon|evening)/i.test(currentText)) {
+        greetingEl.textContent = currentText.replace(/^Good\s+(morning|afternoon|evening)/i, timePrefix);
+      } else {
+        const patientName = greetingEl.getAttribute('data-patient-name');
+        if (patientName && currentText.includes(patientName)) {
+          // Non-English translations stay intact unless English greeting pattern is present
+          return;
+        }
+      }
+    }
+
+    function describeWeatherCode(code) {
+      if (code === 0) return 'Clear & Sunny';
+      if (code === 1 || code === 2) return 'Sunny & Mild';
+      if (code === 3) return 'Partly Cloudy';
+      if (code === 45 || code === 48) return 'Gentle Mist';
+      if (code >= 51 && code <= 57) return 'Light Drizzle';
+      if (code >= 61 && code <= 67) return 'Gentle Rain';
+      if (code >= 71 && code <= 77) return 'Light Snow';
+      if (code >= 80 && code <= 82) return 'Passing Showers';
+      if (code >= 95) return 'Thunderstorms';
+      return 'Calm & Mild';
+    }
+
+    let lastWeatherText = 'Loading weather...';
+    let lastLocationText = 'Locating...';
+
+    function renderPill() {
+      if (!pillEl) return;
+      const dateStr = getFormattedDate(new Date());
+      pillEl.textContent = `${dateStr} • ${lastWeatherText} • ${lastLocationText}`;
+    }
+
+    async function fetchWeatherForCoords(lat, lon, fallbackLocationName) {
+      try {
+        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`;
+        const geoUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`;
+
+        const requests = [fetch(weatherUrl).then(r => r.ok ? r.json() : null)];
+        if (!fallbackLocationName) {
+          requests.push(fetch(geoUrl).then(r => r.ok ? r.json() : null).catch(() => null));
+        }
+
+        const [weatherData, geoData] = await Promise.all(requests);
+
+        if (weatherData && weatherData.current) {
+          const temp = Math.round(weatherData.current.temperature_2m);
+          const desc = describeWeatherCode(weatherData.current.weather_code);
+          lastWeatherText = `${desc}, ${temp}°C`;
+        } else {
+          lastWeatherText = 'Sunny & Mild, 21°C';
+        }
+
+        if (fallbackLocationName) {
+          lastLocationText = fallbackLocationName;
+        } else if (geoData) {
+          lastLocationText = geoData.city || geoData.locality || geoData.principalSubdivision || 'Your Location';
+        } else {
+          lastLocationText = 'Assam Tea Garden Breeze';
+        }
+      } catch (e) {
+        lastWeatherText = 'Sunny & Mild, 21°C';
+        lastLocationText = fallbackLocationName || 'Assam Tea Garden Breeze';
+      }
+      renderPill();
+    }
+
+    function loadFallbackAssam() {
+      // Tezpur, Assam coordinates for Assam Tea Garden Breeze fallback
+      fetchWeatherForCoords(26.6338, 92.8000, 'Assam Tea Garden Breeze');
+    }
+
+    updateTimeAwareGreeting();
+    renderPill();
+
+    // Keep local date & greeting refreshed every minute
+    setInterval(() => {
+      updateTimeAwareGreeting();
+      renderPill();
+    }, 60000);
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          fetchWeatherForCoords(pos.coords.latitude, pos.coords.longitude, null);
+        },
+        () => {
+          loadFallbackAssam();
+        },
+        { timeout: 6000, maximumAge: 300000 }
+      );
+    } else {
+      loadFallbackAssam();
+    }
+  })();
 </script>
 {% endblock %}

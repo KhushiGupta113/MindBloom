@@ -121,6 +121,68 @@ def ensure_demo_users():
         sarah.profile.save(update_fields=['linked_patient'])
     return eleanor, sarah
 
+def seed_elderly_defaults(user):
+    """Seed gentle default reminders and starter memories for an elderly user if they have none yet."""
+    if not user or (hasattr(user, 'profile') and user.profile.role != 'elderly'):
+        return
+    if not Reminder.objects.filter(user=user).exists():
+        default_reminders = [
+            ("Morning Assam Tea & Warm Porridge", "8:30 AM", "tea", "local_cafe", False),
+            ("Gentle Courtyard Walk & Fresh Marigold Care", "10:30 AM", "walk", "spa", False),
+            ("Gentle Mind Games: Memory Match Flora", "11:45 AM", "wellness", "psychology", False),
+            ("Afternoon Chamomile Tea & Soothing Flute Music", "3:00 PM", "tea", "local_cafe", True),
+            ("Video Call with Family", "4:30 PM", "family", "call", False),
+            ("Evening Garden Sunset & Peaceful Chimes", "6:15 PM", "music", "wb_twilight", True),
+        ]
+        for title, time_str, category, icon, is_completed in default_reminders:
+            Reminder.objects.create(
+                user=user,
+                title=title,
+                time_str=time_str,
+                category=category,
+                icon=icon,
+                is_completed=is_completed,
+            )
+    if not Memory.objects.filter(user=user).exists():
+        default_memories = [
+            (
+                "Morning Tea in the Verandah",
+                "Spring 1986",
+                "Tezpur, Assam",
+                "Warm morning sunlight over the verandah with fresh Assam tea and blooming marigolds in the courtyard.",
+                "/static/images/stitch/img_6d9f6639cbef.jpg",
+                "family",
+            ),
+            (
+                "Peaceful Seaside Walk",
+                "Summer 1974",
+                "St Ives, Cornwall",
+                "A gentle afternoon stroll by the harbour listening to the waves and watching the fishing boats return.",
+                "/static/images/stitch/img_3e85e15af82d.jpg",
+                "travel",
+            ),
+            (
+                "Traditional Weaving at the Village Fair",
+                "Winter 1979",
+                "Sualkuchi, Assam",
+                "Vibrant handloom silk threads glistening in the afternoon sun while neighbours shared warm pithas and tea.",
+                "/static/images/stitch/img_3f33aedd8b33.jpg",
+                "garden",
+            ),
+        ]
+        for title, period, location, description, image_url, tag in default_memories:
+            Memory.objects.create(
+                user=user,
+                title=title,
+                period=period,
+                location=location,
+                description=description,
+                image_url=image_url,
+                tag=tag,
+                audio_label="Family audio note",
+                audio_duration="1:15",
+            )
+
 def get_or_create_default_user():
     """Ensure Eleanor exists as default companion user for ease of evaluation"""
     eleanor, _ = ensure_demo_users()
@@ -143,6 +205,9 @@ def home_view(request):
     if hasattr(user, 'profile') and user.profile.role == 'elderly' and not user.profile.patient_code:
         user.profile.patient_code = generate_patient_code()
         user.profile.save(update_fields=['patient_code'])
+    # Ensure elderly users (including newly migrated or registered ones on Neon) have starter reminders & memories
+    if hasattr(user, 'profile') and user.profile.role == 'elderly':
+        seed_elderly_defaults(user)
     lang = get_current_lang(request)
     reminders = list(Reminder.objects.filter(user=user))
     pending_reminders = sum(1 for r in reminders if not r.is_completed)
@@ -582,6 +647,8 @@ def register_view(request):
                 patient_code=new_patient_code,
                 linked_patient=linked_patient
             )
+            if role == 'elderly':
+                seed_elderly_defaults(user)
             login(request, user)
             request.session['language'] = preferred_lang
             if role == 'caregiver':
