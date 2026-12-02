@@ -419,6 +419,8 @@ def caregiver_view(request):
     user = get_active_user(request)
     if not user:
         return redirect('/?next=/caregiver/')
+    if not _is_caregiver(user):
+        return redirect('home')
     lang = get_current_lang(request)
     # For caregiver logs, use Sarah as the caregiver if logged-in user is elderly
     if hasattr(user, 'profile') and user.profile.role == 'caregiver':

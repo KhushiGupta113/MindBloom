@@ -220,9 +220,6 @@
             <a href="{% url 'memories' %}" class="{% if request.resolver_match.url_name == 'memories' %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
               {{ T.nav_memories }}
             </a>
-            <a href="{% url 'caregiver' %}" class="{% if request.resolver_match.url_name == 'caregiver' %}text-primary bg-secondary-container/60 font-bold{% else %}text-on-surface-variant hover:text-primary hover:bg-surface-container-low{% endif %} text-sm px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
-              {{ T.nav_caregiver }}
-            </a>
           {% endif %}
         </nav>
       </div>
@@ -350,10 +347,6 @@
         <span class="material-symbols-outlined text-xl">photo_library</span>
         <span>{{ T.nav_memories }}</span>
       </a>
-      <a href="{% url 'caregiver' %}" class="flex flex-col items-center gap-0.5 {% if request.resolver_match.url_name == 'caregiver' %}text-primary font-bold{% else %}text-on-surface-variant{% endif %}">
-        <span class="material-symbols-outlined text-xl">favorite</span>
-        <span>{{ T.nav_caregiver }}</span>
-      </a>
     {% endif %}
   </div>
 
@@ -432,8 +425,6 @@
           <a href="{% url 'games_library' %}" class="hover:text-primary transition-colors">{{ T.nav_games }}</a>
           <span>•</span>
           <a href="{% url 'memories' %}" class="hover:text-primary transition-colors">{{ T.nav_memories }}</a>
-          <span>•</span>
-          <a href="{% url 'caregiver' %}" class="hover:text-primary transition-colors">{{ T.nav_caregiver }}</a>
         {% endif %}
       </div>
 
