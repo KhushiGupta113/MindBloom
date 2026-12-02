@@ -97,16 +97,10 @@
               <span class="material-symbols-outlined text-sm">photo_library</span>
               <span>{{ memory.display_tag|default:memory.get_tag_display }}</span>
             </span>
-            <div class="flex items-center gap-3">
-              <span class="text-sm font-semibold text-on-surface-variant flex items-center gap-1">
-                <span class="material-symbols-outlined text-base">calendar_month</span>
-                <span>{{ memory.period }}</span>
-              </span>
-              <button onclick="deletePhotoMemory({{ memory.id }}, 'memCard-{{ memory.id }}')" title="Delete memory"
-                      class="p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-surface-container transition-colors">
-                <span class="material-symbols-outlined text-lg">delete</span>
-              </button>
-            </div>
+            <span class="text-sm font-semibold text-on-surface-variant flex items-center gap-1">
+              <span class="material-symbols-outlined text-base">calendar_month</span>
+              <span>{{ memory.period }}</span>
+            </span>
           </div>
 
           <!-- Photo Card -->
@@ -201,15 +195,11 @@
               <p class="text-xs text-on-surface-variant">{{ msg.caregiver.first_name|default:msg.caregiver.username }} &bull; {{ msg.created_at|date:"M d, h:i A" }}</p>
             </div>
             {% if msg.audio_file %}
-            <audio controls class="h-8 max-w-[130px]" style="min-width:100px;">
+            <audio controls class="h-8 max-w-[140px]" style="min-width:100px;">
               <source src="{{ msg.audio_file.url }}" type="audio/webm">
               <source src="{{ msg.audio_file.url }}" type="audio/ogg">
             </audio>
             {% endif %}
-            <button onclick="deleteAudioMessage({{ msg.id }}, 'receivedMsg-{{ msg.id }}')" title="Delete message"
-                    class="p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-surface-container-high transition-colors shrink-0">
-              <span class="material-symbols-outlined text-base">delete</span>
-            </button>
           </div>
           {% endfor %}
         {% else %}
@@ -401,58 +391,6 @@
 </script>
 
 <script>
-  // Delete received audio message
-  async function deleteAudioMessage(msgId, cardId) {
-    if (!confirm('Are you sure you want to delete this voice message?')) return;
-    try {
-      const res = await fetch(`/api/delete-audio/${msgId}/`, {
-        method: 'POST',
-        headers: {
-          'X-CSRFToken': '{{ csrf_token }}',
-        }
-      });
-      const data = await res.json();
-      if (data.success) {
-        const el = document.getElementById(cardId);
-        if (el) {
-          el.style.opacity = '0';
-          el.style.transform = 'scale(0.95)';
-          setTimeout(() => el.remove(), 250);
-        }
-      } else {
-        alert(data.error || 'Could not delete message');
-      }
-    } catch (e) {
-      alert('Error connecting to server to delete message');
-    }
-  }
-
-  // Delete a photo memory
-  async function deletePhotoMemory(memId, cardId) {
-    if (!confirm('Are you sure you want to delete this photo memory?')) return;
-    try {
-      const res = await fetch(`/api/delete-memory/${memId}/`, {
-        method: 'POST',
-        headers: {
-          'X-CSRFToken': '{{ csrf_token }}',
-        }
-      });
-      const data = await res.json();
-      if (data.success) {
-        const el = document.getElementById(cardId);
-        if (el) {
-          el.style.opacity = '0';
-          el.style.transform = 'scale(0.95)';
-          setTimeout(() => el.remove(), 250);
-        }
-      } else {
-        alert(data.error || 'Could not delete memory');
-      }
-    } catch (e) {
-      alert('Error connecting to server to delete memory');
-    }
-  }
-
   // Photo upload preview
   function previewPhoto(input) {
     const preview = document.getElementById('photoPreview');

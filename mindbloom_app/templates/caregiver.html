@@ -804,14 +804,15 @@
     }
   }
 
-  // Delete an audio message after sending
+  // Delete an audio message after sending (caregiver only)
   async function deleteAudioMessage(msgId, cardId) {
-    if (!confirm('Are you sure you want to delete this sent voice message?')) return;
     try {
+      const csrf = (typeof getCookie === 'function' && getCookie('csrftoken')) || '{{ csrf_token }}';
       const res = await fetch(`/api/delete-audio/${msgId}/`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
-          'X-CSRFToken': '{{ csrf_token }}',
+          'X-CSRFToken': csrf,
         }
       });
       const data = await res.json();
@@ -830,14 +831,15 @@
     }
   }
 
-  // Delete a photo memory
+  // Delete a photo memory (caregiver only)
   async function deletePhotoMemory(memId, cardId) {
-    if (!confirm('Are you sure you want to delete this photo memory?')) return;
     try {
+      const csrf = (typeof getCookie === 'function' && getCookie('csrftoken')) || '{{ csrf_token }}';
       const res = await fetch(`/api/delete-memory/${memId}/`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
-          'X-CSRFToken': '{{ csrf_token }}',
+          'X-CSRFToken': csrf,
         }
       });
       const data = await res.json();

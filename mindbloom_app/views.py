@@ -393,14 +393,17 @@ def send_audio_message_view(request):
 
 @require_POST
 def delete_audio_message_view(request, message_id):
-    """Delete an audio message. Allowed for either the sender (caregiver) or the recipient (patient)."""
+    """Delete an audio message. Allowed ONLY for caregivers."""
     user = get_active_user(request)
     if not user:
         return JsonResponse({'success': False, 'error': 'Not authenticated'}, status=401)
+    if not _is_caregiver(user):
+        return JsonResponse({'success': False, 'error': 'Only caregivers can delete audio messages'}, status=403)
 
     try:
         msg = CaregiverMessage.objects.get(id=message_id)
-        if msg.caregiver != user and msg.patient != user:
+        target_patient = _get_caregiver_target_patient(user)
+        if msg.caregiver != user and msg.patient != target_patient:
             return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
         if msg.audio_file:
             try:
@@ -636,15 +639,16 @@ def caregiver_add_memory_view(request):
 
 @require_POST
 def delete_memory_view(request, memory_id):
-    """Delete a photo memory. Allowed for the patient owner or their linked caregiver."""
+    """Delete a photo memory. Allowed ONLY for the linked caregiver."""
     user = get_active_user(request)
     if not user:
         return JsonResponse({'success': False, 'error': 'Not authenticated'}, status=401)
+    if not _is_caregiver(user):
+        return JsonResponse({'success': False, 'error': 'Only caregivers can delete photo memories'}, status=403)
     try:
         mem = Memory.objects.get(id=memory_id)
-        is_owner = (mem.user == user)
-        is_linked_cg = _is_caregiver(user) and (_get_caregiver_target_patient(user) == mem.user)
-        if not (is_owner or is_linked_cg):
+        target_patient = _get_caregiver_target_patient(user)
+        if target_patient != mem.user:
             return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
         if mem.image_file:
             try:
