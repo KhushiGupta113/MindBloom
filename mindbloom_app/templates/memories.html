@@ -99,7 +99,7 @@
             </span>
             <span class="text-sm font-semibold text-on-surface-variant flex items-center gap-1">
               <span class="material-symbols-outlined text-base">calendar_month</span>
-              <span>{{ memory.period }}</span>
+              <span>{{ memory.display_period|default:memory.period }}</span>
             </span>
           </div>
 
@@ -136,8 +136,7 @@
                     <span class="material-symbols-outlined text-2xl memory-play-icon">play_arrow</span>
                   </button>
                   <div>
-                    <h3 class="font-bold text-sm text-on-surface">{{ memory.audio_label }}</h3>
-                    <p class="text-xs text-on-surface-variant">{{ memory.audio_duration }} minutes • Gentle acoustic narration</p>
+                    <h3 class="font-bold text-sm text-on-surface">{{ memory.display_audio_label|default:memory.audio_label }}</h3>
                     <p class="text-xs text-on-surface-variant">{{ memory.audio_duration }} {{ T.time_spent }} • {{ T.acoustic_narration }}</p>
                   </div>
                 </div>
@@ -349,7 +348,8 @@
   let currentlyPlayingBtn = null;
   function playMemoryAudio(title, desc, btn) {
     if (currentlyPlayingBtn === btn) {
-      window.speechSynthesis.cancel();
+      if (typeof stopMindBloomAudio === 'function') stopMindBloomAudio();
+      else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       btn.querySelector('.memory-play-icon').textContent = 'play_arrow';
       currentlyPlayingBtn = null;
     } else {
@@ -360,13 +360,13 @@
       btn.querySelector('.memory-play-icon').textContent = 'pause';
       currentlyPlayingBtn = btn;
 
-      speakPageText(`Memory: ${title}. ${desc}`);
+      speakPageText(`${title}. ${desc}`);
       setTimeout(() => {
         if (currentlyPlayingBtn === btn) {
           btn.querySelector('.memory-play-icon').textContent = 'play_arrow';
           currentlyPlayingBtn = null;
         }
-      }, 10000);
+      }, 12000);
     }
   }
 

@@ -37,6 +37,7 @@ urlpatterns = [
     path('api/save-game/', views.save_game_api, name='save_game_api'),
     path('api/toggle-reminder/<int:reminder_id>/', views.toggle_reminder_api, name='toggle_reminder_api'),
     path('api/set-language/', views.set_language_api, name='set_language'),
+    path('api/tts/', views.tts_audio_api, name='tts_audio_api'),
     path('switch-profile/<str:role>/', views.switch_profile_view, name='switch_profile'),
 
     # Database Verification (Neon / PostgreSQL)

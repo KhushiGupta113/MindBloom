@@ -547,13 +547,20 @@
     }
 
     // 4. SpeechSynthesis "Read Aloud" Helper
-    function speakPageText(customText) {
-      if (!('speechSynthesis' in window)) {
-        alert("Audio narration is not supported by your current browser.");
-        return;
+    window._mindBloomTtsAudio = null;
+    function stopMindBloomAudio() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
       }
-      window.speechSynthesis.cancel();
-      
+      if (window._mindBloomTtsAudio) {
+        window._mindBloomTtsAudio.pause();
+        window._mindBloomTtsAudio = null;
+      }
+    }
+
+    function speakPageText(customText) {
+      stopMindBloomAudio();
+
       let textToRead = customText;
       if (!textToRead) {
         // Find main page heading and main instructions
@@ -563,10 +570,33 @@
       }
       if (!textToRead) textToRead = "Welcome to MindBloom. Take your time and enjoy a calm, gentle moment.";
 
-      const utter = new SpeechSynthesisUtterance(textToRead);
-      utter.rate = 0.88; // Calm, gentle cadence suitable for elderly users
-      utter.pitch = 1.0;
-      window.speechSynthesis.speak(utter);
+      const activeLang = ("{{ LANG_CODE|default:'en'|escapejs }}" || 'en').toLowerCase();
+      const speechLangMap = {
+        en: 'en-IN', as: 'as-IN', mni: 'bn-IN', ne: 'ne-NP',
+        bodo: 'hi-IN', brx: 'hi-IN', kha: 'en-IN', garo: 'en-IN',
+        grt: 'en-IN', miz: 'en-IN', lus: 'en-IN', kok: 'en-IN', trp: 'en-IN'
+      };
+
+      function speakWithBrowserTTS() {
+        if (!('speechSynthesis' in window)) return;
+        const utter = new SpeechSynthesisUtterance(textToRead);
+        utter.lang = speechLangMap[activeLang] || 'en-IN';
+        utter.rate = 0.88;
+        utter.pitch = 1.0;
+        window.speechSynthesis.speak(utter);
+      }
+
+      if (activeLang !== 'en') {
+        const ttsUrl = `/api/tts/?lang=${encodeURIComponent(activeLang)}&text=${encodeURIComponent(textToRead.slice(0, 900))}`;
+        const audio = new Audio(ttsUrl);
+        window._mindBloomTtsAudio = audio;
+        audio.playbackRate = 0.92;
+        audio.play().catch(() => {
+          speakWithBrowserTTS();
+        });
+      } else {
+        speakWithBrowserTTS();
+      }
     }
 
     const readAloudBtn = document.getElementById('readAloudBtn');

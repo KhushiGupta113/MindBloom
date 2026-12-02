@@ -1,6 +1,8 @@
 import json
 import random
 import string
+import urllib.request
+import urllib.parse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
@@ -28,6 +30,45 @@ def get_current_lang(request):
             lang = 'en'
     return lang
 
+_DYNAMIC_TRANSLATION_CACHE = {}
+
+_TRANSLATE_LANG_MAP = {
+    'as': 'as',
+    'ne': 'ne',
+    'mni': 'mni-Mtei',
+    'kha': 'kha',
+    'miz': 'lus',
+    'lus': 'lus',
+    'bodo': 'hi',
+    'brx': 'hi',
+}
+
+def translate_dynamic_text(text, lang):
+    """Translate user-created text into the selected language using keyless Google Translate with caching."""
+    if not text or not lang or lang == 'en':
+        return text
+    tl = _TRANSLATE_LANG_MAP.get(lang.lower())
+    if not tl:
+        return text
+    cache_key = (text, tl)
+    if cache_key in _DYNAMIC_TRANSLATION_CACHE:
+        return _DYNAMIC_TRANSLATION_CACHE[cache_key]
+    try:
+        url = (
+            "https://translate.googleapis.com/translate_a/single"
+            f"?client=gtx&sl=auto&tl={urllib.parse.quote(tl)}&dt=t&q={urllib.parse.quote(text)}"
+        )
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            translated = ''.join(seg[0] for seg in data[0] if seg and seg[0])
+            if translated:
+                _DYNAMIC_TRANSLATION_CACHE[cache_key] = translated
+                return translated
+    except Exception:
+        pass
+    return text
+
 def localize_reminders_and_memories(reminders, memories, lang):
     title_map = {
         'Morning Assam Tea & Warm Porridge': 'reminder_tea_title',
@@ -54,7 +95,7 @@ def localize_reminders_and_memories(reminders, memories, lang):
     if reminders:
         for r in reminders:
             key = title_map.get(r.title.strip())
-            r.display_title = get_text(key, lang) if key else r.title
+            r.display_title = get_text(key, lang) if key else translate_dynamic_text(r.title, lang)
 
     if memories:
         for m in memories:
@@ -63,11 +104,15 @@ def localize_reminders_and_memories(reminders, memories, lang):
             if tup:
                 m.display_title = get_text(tup[0], lang)
                 m.display_description = get_text(tup[1], lang)
-                m.display_location = get_text(tup[2], lang) if tup[2] else m.location
+                m.display_location = get_text(tup[2], lang) if tup[2] else translate_dynamic_text(m.location, lang)
+                m.display_period = translate_dynamic_text(m.period, lang)
+                m.display_audio_label = translate_dynamic_text(m.audio_label, lang)
             else:
-                m.display_title = m.title
-                m.display_description = m.description
-                m.display_location = m.location
+                m.display_title = translate_dynamic_text(m.title, lang)
+                m.display_description = translate_dynamic_text(m.description, lang)
+                m.display_location = translate_dynamic_text(m.location, lang)
+                m.display_period = translate_dynamic_text(m.period, lang)
+                m.display_audio_label = translate_dynamic_text(m.audio_label, lang)
 
 def localize_game_sessions(sessions, lang):
     game_map = {
@@ -870,3 +915,55 @@ def db_version(request):
         return JsonResponse({"version": version, "database": connection.vendor})
     except Exception as e:
         return JsonResponse({"error": str(e), "database": connection.vendor}, status=500)
+
+def tts_audio_api(request):
+    """Generate MP3 speech audio in the selected language using keyless Google TTS."""
+    text = (request.GET.get('text') or '').strip()
+    lang = (request.GET.get('lang') or 'en').strip().lower()
+    if not text:
+        return HttpResponse(status=400)
+
+    tts_lang_map = {
+        'en': 'en',
+        'as': 'bn',
+        'mni': 'bn',
+        'ne': 'ne',
+        'bodo': 'hi',
+        'brx': 'hi',
+        'kha': 'en',
+        'garo': 'en',
+        'grt': 'en',
+        'miz': 'en',
+        'lus': 'en',
+        'kok': 'en',
+        'trp': 'en',
+    }
+    tl = tts_lang_map.get(lang, 'en')
+
+    # Split into chunks <= 180 chars so Google TTS accepts longer memory descriptions
+    words = text.split()
+    chunks = []
+    curr = ''
+    for w in words:
+        if len(curr) + len(w) + 1 <= 180:
+            curr = f"{curr} {w}".strip()
+        else:
+            if curr:
+                chunks.append(curr)
+            curr = w[:180]
+    if curr:
+        chunks.append(curr)
+
+    audio_bytes = bytearray()
+    for chunk in chunks[:6]:
+        try:
+            url = f"https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl={urllib.parse.quote(tl)}&q={urllib.parse.quote(chunk)}"
+            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                audio_bytes.extend(resp.read())
+        except Exception:
+            break
+
+    if not audio_bytes:
+        return HttpResponse(status=502)
+    return HttpResponse(bytes(audio_bytes), content_type='audio/mpeg')
