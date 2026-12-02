@@ -25,6 +25,11 @@ urlpatterns = [
     # Caregiver Circle
     path('caregiver/', views.caregiver_view, name='caregiver'),
     path('caregiver/send-audio/', views.send_audio_message_view, name='send_audio_message'),
+    path('caregiver/add-reminder/', views.caregiver_add_reminder_view, name='caregiver_add_reminder'),
+    path('caregiver/delete-reminder/<int:reminder_id>/', views.caregiver_delete_reminder_view, name='caregiver_delete_reminder'),
+    path('caregiver/add-memory/', views.caregiver_add_memory_view, name='caregiver_add_memory'),
+    path('caregiver/link-patient/', views.caregiver_link_patient_view, name='caregiver_link_patient'),
+    path('caregiver/update-phone/', views.caregiver_update_phone_view, name='caregiver_update_phone'),
     path('api/delete-audio/<int:message_id>/', views.delete_audio_message_view, name='delete_audio_message'),
 
     # APIs & Controls

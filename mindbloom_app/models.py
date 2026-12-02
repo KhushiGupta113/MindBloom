@@ -12,6 +12,7 @@ class UserProfile(models.Model):
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='elderly')
     preferred_language = models.CharField(max_length=10, default='en')
     companion_name = models.CharField(max_length=100, default='Eleanor Vance')
+    companion_phone = models.CharField(max_length=30, blank=True, default='')
     caregiver_name = models.CharField(max_length=100, default='Sarah Vance (Daughter)')
     avatar_url = models.CharField(max_length=500, blank=True, default='')
     # Linking: each elderly user gets a unique patient_code; caregivers store their linked patient
@@ -131,7 +132,6 @@ class CaregiverMessage(models.Model):
     patient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_messages')
     label = models.CharField(max_length=200, blank=True, default='')
     audio_file = models.FileField(upload_to='caregiver_audio/', blank=True, null=True)
-    audio_data = models.TextField(blank=True, default='')
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

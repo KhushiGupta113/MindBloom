@@ -6,10 +6,38 @@
 {% block extra_head %}
 <!-- Chart.js for Cognitive Activity Analytics -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  @media print {
+    header, footer, .no-print { display: none !important; }
+    body { background: #ffffff !important; }
+    main { max-width: 100% !important; padding: 0 !important; }
+  }
+</style>
 {% endblock %}
 
 {% block content %}
 <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
+
+  {% if not is_linked %}
+  <!-- Link Patient Code Banner -->
+  <section class="no-print bg-secondary-fixed/60 border border-primary/30 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <span class="material-symbols-outlined text-primary text-2xl">link</span>
+      <div>
+        <h2 class="font-headline font-bold text-base text-on-surface">Link Your Elderly Relative's Account</h2>
+        <p class="text-xs text-on-surface-variant">Enter their 6-character Patient Code (shown at the top of their Home page) to connect directly.</p>
+      </div>
+    </div>
+    <form method="POST" action="{% url 'caregiver_link_patient' %}" class="flex items-center gap-2 w-full sm:w-auto">
+      {% csrf_token %}
+      <input type="text" name="patient_code" required maxlength="10" placeholder="e.g. FK97Z3"
+             class="px-3.5 py-2 rounded-xl border border-outline-variant bg-surface text-sm font-mono uppercase tracking-widest w-36">
+      <button type="submit" class="px-4 py-2 rounded-xl bg-primary text-on-primary text-sm font-bold hover:bg-primary-container transition-all">
+        Link Account
+      </button>
+    </form>
+  </section>
+  {% endif %}
 
   <!-- ========================================== -->
   <!-- PAGE HEADER & CIRCLE OF CARE               -->
@@ -29,15 +57,36 @@
     </div>
 
     <!-- Family Action Triggers -->
-    <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-      <button onclick="openAudioModal()" class="inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl bg-primary text-on-primary font-bold text-sm shadow hover:bg-primary-container transition-all min-h-[52px]">
-        <span class="material-symbols-outlined text-xl">mic</span>
-        <span>{{ T.share_audio_note }}</span>
-      </button>
-      <a href="tel:5550192" class="inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl bg-surface-container-lowest text-on-surface border-2 border-primary hover:bg-surface-container font-bold text-sm transition-all min-h-[52px]">
-        <span class="material-symbols-outlined text-primary text-xl">call</span>
-        <span>{{ T.call_companion }}</span>
-      </a>
+    <div class="no-print flex flex-col items-stretch sm:items-end gap-2.5 w-full lg:w-auto">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button onclick="openAudioModal()" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary text-on-primary font-bold text-sm shadow hover:bg-primary-container transition-all min-h-[48px]">
+          <span class="material-symbols-outlined text-lg">mic</span>
+          <span>Record Audio</span>
+        </button>
+        <button onclick="openPhotoMemoryModal()" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-secondary-container text-primary font-bold text-sm hover:bg-secondary-fixed transition-all min-h-[48px]">
+          <span class="material-symbols-outlined text-lg">add_photo_alternate</span>
+          <span>Send Photo Memory</span>
+        </button>
+        <a href="tel:{{ companion_phone }}" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-surface-container-lowest text-on-surface border-2 border-primary hover:bg-surface-container font-bold text-sm transition-all min-h-[48px]">
+          <span class="material-symbols-outlined text-primary text-lg">call</span>
+          <span>{{ T.call_companion }}</span>
+        </a>
+        <button onclick="window.print()" title="Print or Save Care Summary as PDF"
+                class="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface hover:bg-surface-container font-semibold text-sm transition-all min-h-[48px]">
+          <span class="material-symbols-outlined text-lg">print</span>
+          <span>Export Summary</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+        <span>Companion Phone: <strong class="text-on-surface">{{ companion_phone }}</strong></span>
+        <button type="button" onclick="togglePhoneEditor()" class="text-primary font-semibold hover:underline">Edit</button>
+      </div>
+      <form id="phoneEditorForm" method="POST" action="{% url 'caregiver_update_phone' %}" class="hidden flex items-center gap-2">
+        {% csrf_token %}
+        <input type="text" name="companion_phone" value="{{ companion_phone }}" placeholder="Enter phone number"
+               class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface text-xs w-44">
+        <button type="submit" class="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-bold">Save</button>
+      </form>
     </div>
   </section>
 
@@ -61,7 +110,7 @@
         <h2 class="font-headline font-bold text-lg text-on-surface">{{ T.morning_mood_title }}</h2>
       </div>
       <p class="text-xs text-on-surface-variant pt-3 border-t border-surface-container mt-4 leading-relaxed">
-        {{ T.caregiver_log_summary_1 }}
+        {% if latest_log and latest_log.notes %}{{ latest_log.notes }}{% elif latest_log %}{{ latest_log.display_mood|default:latest_log.mood }}{% else %}No mood observation logged yet today.{% endif %}
       </p>
     </div>
 
@@ -99,7 +148,7 @@
         <h2 class="font-headline font-bold text-lg text-on-surface">{{ T.memories_explored_title }}</h2>
       </div>
       <p class="text-xs text-on-surface-variant pt-3 border-t border-surface-container mt-4 leading-relaxed">
-        {{ T.caregiver_log_summary_2 }}
+        {% if latest_memory %}Latest memory: {{ latest_memory.display_title|default:latest_memory.title }}{% else %}No memories added to the scrapbook yet.{% endif %}
       </p>
     </div>
 
@@ -111,34 +160,51 @@
             <span class="material-symbols-outlined text-2xl">schedule</span>
           </span>
           <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-container text-on-surface text-xs font-bold">
-            {{ next_reminder.time_str|default:"3:00 PM" }}
+            {{ next_reminder.time_str|default:"All Done" }}
           </span>
         </div>
         <h2 class="font-headline font-bold text-lg text-on-surface">{{ T.next_reminder_title }}</h2>
       </div>
       <p class="text-xs text-on-surface-variant pt-3 border-t border-surface-container mt-4 leading-relaxed">
-        {{ next_reminder.display_title|default:T.caregiver_log_summary_3 }}
+        {% if next_reminder %}{{ next_reminder.display_title|default:next_reminder.title }}{% else %}All gentle reminders completed for today.{% endif %}
       </p>
     </div>
 
   </section>
 
   <!-- ========================================== -->
-  <!-- COGNITIVE ACTIVITY CHART (Chart.js)        -->
+  <!-- COGNITIVE ACTIVITY CHART & DOMAIN INSIGHTS -->
   <!-- ========================================== -->
-  <section class="bg-surface-container-lowest rounded-2xl p-6 sm:p-8 border border-outline-variant calm-card-elevation space-y-4">
+  <section class="bg-surface-container-lowest rounded-2xl p-6 sm:p-8 border border-outline-variant calm-card-elevation space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-outline-variant pb-4">
       <div>
         <h2 class="font-headline font-bold text-2xl text-on-surface">{{ T.weekly_trend_title }}</h2>
-        <p class="text-sm text-on-surface-variant">{{ T.weekly_trend_sub }}</p>
+        <p class="text-sm text-on-surface-variant">{{ weekly_insight }}</p>
       </div>
-      <span class="text-xs font-bold px-3 py-1.5 rounded-full bg-secondary-container text-primary">
+      <span class="text-xs font-bold px-3 py-1.5 rounded-full bg-secondary-container text-primary shrink-0">
         {{ T.steady_positive_flow }}
       </span>
     </div>
 
     <div class="h-64 sm:h-72 w-full pt-2">
       <canvas id="cognitiveEngagementChart"></canvas>
+    </div>
+
+    <!-- Cognitive Domain Breakdown -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-outline-variant">
+      {% for dom in domain_stats %}
+      <div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="material-symbols-outlined text-primary text-xl">{{ dom.icon }}</span>
+          <span class="text-xs font-bold text-primary">{{ dom.avg_score }}% avg</span>
+        </div>
+        <h3 class="text-sm font-bold text-on-surface">{{ dom.label }}</h3>
+        <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+          <div class="h-full bg-primary rounded-full" style="width: {{ dom.avg_score }}%;"></div>
+        </div>
+        <p class="text-xs text-on-surface-variant">{{ dom.count }} session{{ dom.count|pluralize }}</p>
+      </div>
+      {% endfor %}
     </div>
   </section>
 
@@ -151,7 +217,10 @@
     <section class="lg:col-span-7 space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="font-headline font-bold text-xl text-on-surface">{{ T.recent_game_sessions }}</h2>
-        <span class="text-xs text-on-surface-variant">{{ T.saved_in_db }}</span>
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+          <span class="w-2 h-2 rounded-full bg-primary"></span>
+          Synced • Live
+        </span>
       </div>
 
       <div class="space-y-3">
@@ -170,19 +239,19 @@
               <div>
                 <h3 class="font-headline font-bold text-base text-on-surface">{{ session.display_title|default:session.game_title }}</h3>
                 <p class="text-xs text-on-surface-variant">
-                  {{ T.completed_on }} {{ session.completed_at|date:"M d, Y • h:i A" }} • {{ session.moves }} {{ T.gentle_turns_count }}
+                  {{ T.completed_on }} {{ session.completed_at|date:"M d, Y • h:i A" }} • {{ session.duration_display }} • {{ session.moves }} {{ T.gentle_turns_count }} • {{ session.mistakes }} hint{{ session.mistakes|pluralize }}
                 </p>
               </div>
             </div>
 
             <div class="text-right shrink-0">
               <span class="px-3 py-1 rounded-full bg-secondary-container text-primary font-bold text-xs">
-                {{ session.score }} {{ T.pts }}
+                {{ session.score }}% comfort
               </span>
               <div class="flex items-center justify-end gap-0.5 text-tertiary mt-1">
-                <span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">star</span>
-                <span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">star</span>
-                <span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">star</span>
+                <span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' {% if session.stars >= 1 %}1{% else %}0{% endif %};">star</span>
+                <span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' {% if session.stars >= 2 %}1{% else %}0{% endif %};">star</span>
+                <span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' {% if session.stars >= 3 %}1{% else %}0{% endif %};">star</span>
               </div>
             </div>
           </div>
@@ -264,9 +333,7 @@
                 <p class="text-sm font-semibold text-on-surface truncate">{{ msg.label|default:"Voice Greeting" }}</p>
                 <p class="text-xs text-on-surface-variant">{{ msg.created_at|date:"M d, Y • h:i A" }}</p>
               </div>
-              {% if msg.audio_data %}
-              <audio controls class="h-8 max-w-[130px]" style="min-width:100px;" src="{{ msg.audio_data }}"></audio>
-              {% elif msg.audio_file %}
+              {% if msg.audio_file %}
               <audio controls class="h-8 max-w-[130px]" style="min-width:100px;">
                 <source src="{{ msg.audio_file.url }}" type="audio/webm">
                 <source src="{{ msg.audio_file.url }}" type="audio/ogg">
@@ -281,6 +348,59 @@
             <p class="text-xs text-on-surface-variant italic py-2">No voice messages sent to {{ patient_name }} yet.</p>
           {% endfor %}
         </div>
+      </div>
+
+      <!-- Manage Gentle Reminders -->
+      <div class="bg-surface-container-low p-6 rounded-2xl border border-outline-variant space-y-4">
+        <div class="flex items-center justify-between">
+          <h4 class="font-headline font-bold text-base text-on-surface flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary text-xl">event_note</span>
+            <span>{{ patient_name }}'s Gentle Reminders</span>
+          </h4>
+          <span class="text-xs text-on-surface-variant">{{ patient_reminders|length }} total</span>
+        </div>
+
+        <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+          {% for rem in patient_reminders %}
+            <div class="flex items-center justify-between gap-2 p-3 bg-surface rounded-xl border border-outline-variant">
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold {% if rem.is_completed %}line-through text-on-surface-variant{% else %}text-on-surface{% endif %} truncate">
+                  {{ rem.display_title|default:rem.title }}
+                </p>
+                <p class="text-xs text-on-surface-variant">{{ rem.time_str }} • {% if rem.is_completed %}Done{% else %}Upcoming{% endif %}</p>
+              </div>
+              <form method="POST" action="{% url 'caregiver_delete_reminder' rem.id %}" class="no-print shrink-0">
+                {% csrf_token %}
+                <button type="submit" title="Remove reminder" class="p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-surface-container-high transition-colors">
+                  <span class="material-symbols-outlined text-base">delete</span>
+                </button>
+              </form>
+            </div>
+          {% empty %}
+            <p class="text-xs text-on-surface-variant italic">No reminders set for {{ patient_name }} yet.</p>
+          {% endfor %}
+        </div>
+
+        <form method="POST" action="{% url 'caregiver_add_reminder' %}" class="no-print space-y-2.5 pt-3 border-t border-outline-variant">
+          {% csrf_token %}
+          <p class="text-xs font-bold text-on-surface uppercase">Add New Reminder</p>
+          <input type="text" name="title" required placeholder="e.g. Afternoon Tea & Medicine"
+                 class="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface text-sm">
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" name="time_str" required placeholder="e.g. 3:00 PM"
+                   class="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface text-sm">
+            <select name="category" class="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface text-sm">
+              <option value="tea">Tea & Refreshment</option>
+              <option value="walk">Gentle Walk</option>
+              <option value="family">Family Call</option>
+              <option value="wellness">Rest & Medicine</option>
+              <option value="music">Music & Chimes</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-primary text-on-primary text-sm font-bold hover:bg-primary-container transition-all">
+            + Add to {{ patient_name }}'s Day
+          </button>
+        </form>
       </div>
 
     </section>
@@ -351,6 +471,68 @@
     <p id="audioFeedback" class="hidden mt-3 text-sm text-center text-primary font-semibold"></p>
   </div>
 </div>
+
+<!-- ========================================== -->
+<!-- SEND PHOTO MEMORY MODAL                    -->
+<!-- ========================================== -->
+<div id="photoMemoryModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-surface rounded-2xl max-w-lg w-full p-6 sm:p-8 border border-outline-variant calm-dialogue-elevation relative max-h-[90vh] overflow-y-auto">
+    <button onclick="closePhotoMemoryModal()" class="absolute top-4 right-4 text-on-surface-variant hover:text-primary">
+      <span class="material-symbols-outlined text-2xl">close</span>
+    </button>
+
+    <h2 class="font-headline font-bold text-2xl text-on-surface mb-1">Send Photo Memory to {{ patient_name }}</h2>
+    <p class="text-sm text-on-surface-variant mb-5">This will appear directly in {{ patient_name }}'s Memories Scrapbook.</p>
+
+    <form method="POST" action="{% url 'caregiver_add_memory' %}" enctype="multipart/form-data" class="space-y-4">
+      {% csrf_token %}
+      <div>
+        <label class="block text-xs font-bold text-on-surface uppercase mb-1">Memory Title</label>
+        <input type="text" name="title" required placeholder="e.g. Family Picnic in Tezpur"
+               class="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase mb-1">Time Period</label>
+          <input type="text" name="period" placeholder="e.g. Summer 1988"
+                 class="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase mb-1">Category</label>
+          <select name="tag" class="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm">
+            <option value="family">Family & Holidays</option>
+            <option value="garden">Garden & Nature</option>
+            <option value="wedding">Wedding & Romance</option>
+            <option value="travel">Travel & Places</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-on-surface uppercase mb-1">Location</label>
+        <input type="text" name="location" placeholder="e.g. Assam, India"
+               class="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-on-surface uppercase mb-1">Story & Warm Details</label>
+        <textarea name="description" rows="3" required placeholder="Share a warm story about this moment..."
+                  class="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-on-surface uppercase mb-1">Upload Photo</label>
+        <div class="border-2 border-dashed border-outline-variant rounded-xl p-4 bg-surface-container-lowest hover:border-primary cursor-pointer text-center"
+             onclick="document.getElementById('cgPhotoInput').click()">
+          <p id="cgPhotoPrompt" class="text-sm font-semibold text-on-surface">Tap to upload a photo (JPG, PNG, WEBP)</p>
+          <img id="cgPhotoPreview" src="" alt="Preview" class="hidden w-full max-h-40 object-cover rounded-lg mt-2">
+        </div>
+        <input type="file" id="cgPhotoInput" name="photo" accept="image/*" class="hidden" onchange="previewCaregiverPhoto(this)">
+      </div>
+      <div class="pt-2 flex justify-end gap-3">
+        <button type="button" onclick="closePhotoMemoryModal()" class="px-5 py-2.5 rounded-xl border border-outline-variant text-sm font-semibold">Cancel</button>
+        <button type="submit" class="px-6 py-2.5 rounded-xl bg-primary text-on-primary text-sm font-bold shadow hover:bg-primary-container">Send Memory</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -362,10 +544,10 @@
       new Chart(ctx, {
         type: 'line',
         data: {
-          labels: {{ chart_days_json|safe|default:"['Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Today (Wednesday)']" }},
+          labels: {{ chart_days_json|safe|default:"['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today']" }},
           datasets: [{
             label: '{{ T.chart_engagement_label }}',
-            data: [85, 90, 88, 92, 95, 90, 96],
+            data: {{ chart_scores_json|safe|default:"[0, 0, 0, 0, 0, 0, 0]" }},
             borderColor: '#3b5341',
             backgroundColor: 'rgba(214, 232, 205, 0.4)',
             fill: true,
@@ -375,7 +557,7 @@
             pointRadius: 5
           }, {
             label: '{{ T.chart_minutes_label }}',
-            data: [12, 15, 10, 18, 14, 15, 20],
+            data: {{ chart_minutes_json|safe|default:"[0, 0, 0, 0, 0, 0, 0]" }},
             borderColor: '#c98970',
             backgroundColor: 'transparent',
             borderWidth: 2,
@@ -420,6 +602,31 @@
 </script>
 
 <script>
+  function togglePhoneEditor() {
+    const form = document.getElementById('phoneEditorForm');
+    if (form) form.classList.toggle('hidden');
+  }
+
+  function openPhotoMemoryModal() {
+    document.getElementById('photoMemoryModal').classList.remove('hidden');
+  }
+  function closePhotoMemoryModal() {
+    document.getElementById('photoMemoryModal').classList.add('hidden');
+  }
+  function previewCaregiverPhoto(input) {
+    const preview = document.getElementById('cgPhotoPreview');
+    const prompt = document.getElementById('cgPhotoPrompt');
+    if (input.files && input.files[0]) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        preview.src = e.target.result;
+        preview.classList.remove('hidden');
+        prompt.classList.add('hidden');
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+  }
+
   // ---- Audio Recording ----
   let mediaRecorder = null;
   let audioChunks = [];

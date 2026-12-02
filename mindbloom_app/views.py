@@ -444,6 +444,10 @@ def caregiver_view(request):
 
     game_sessions = list(GameSession.objects.filter(user=patient_user)[:10])
     localize_game_sessions(game_sessions, lang)
+    for s in game_sessions:
+        mins, secs = divmod(max(0, s.duration_seconds or 0), 60)
+        s.duration_display = f"{mins}m {secs}s" if mins else f"{secs}s"
+
     caregiver_logs = list(CaregiverLog.objects.filter(patient=patient_user)[:5])
     
     mood_map = {
@@ -457,37 +461,201 @@ def caregiver_view(request):
 
     latest_log = caregiver_logs[0] if caregiver_logs else None
     if latest_log:
-        latest_log.display_hydration = get_text('caregiver_hydration_default', lang)
+        latest_log.display_hydration = latest_log.hydration_status or get_text('caregiver_hydration_default', lang)
     memories_count = Memory.objects.filter(user=patient_user).count()
-    next_reminder = Reminder.objects.filter(user=patient_user, is_completed=False).first()
-    if next_reminder:
-        localize_reminders_and_memories([next_reminder], None, lang)
+    latest_memory = Memory.objects.filter(user=patient_user).first()
+    if latest_memory:
+        localize_reminders_and_memories(None, [latest_memory], lang)
 
-    chart_days = [
-        get_text('days_thursday', lang),
-        get_text('days_friday', lang),
-        get_text('days_saturday', lang),
-        get_text('days_sunday', lang),
-        get_text('days_monday', lang),
-        get_text('days_tuesday', lang),
-        get_text('days_today_wednesday', lang),
+    patient_reminders = list(Reminder.objects.filter(user=patient_user))
+    localize_reminders_and_memories(patient_reminders, None, lang)
+    next_reminder = next((r for r in patient_reminders if not r.is_completed), None)
+
+    # Real 7-day engagement trend from GameSession
+    today = timezone.localdate()
+    day_keys = ['days_monday', 'days_tuesday', 'days_wednesday', 'days_thursday', 'days_friday', 'days_saturday', 'days_sunday']
+    start_7d = today - timezone.timedelta(days=6)
+    prev_7d_start = start_7d - timezone.timedelta(days=7)
+
+    sessions_14d = list(GameSession.objects.filter(user=patient_user, completed_at__date__gte=prev_7d_start))
+    this_week_sessions = [s for s in sessions_14d if timezone.localtime(s.completed_at).date() >= start_7d]
+    prev_week_sessions = [s for s in sessions_14d if timezone.localtime(s.completed_at).date() < start_7d]
+
+    chart_days = []
+    chart_scores = []
+    chart_minutes = []
+    for i in range(6, -1, -1):
+        d = today - timezone.timedelta(days=i)
+        day_label = d.strftime('%a, %b %d') if i > 0 else f"Today ({d.strftime('%a')})"
+        chart_days.append(day_label)
+        day_sess = [s for s in this_week_sessions if timezone.localtime(s.completed_at).date() == d]
+        if day_sess:
+            avg_s = round(sum(s.score for s in day_sess) / len(day_sess))
+            mins_s = round(sum((s.duration_seconds or 60) for s in day_sess) / 60, 1)
+        else:
+            avg_s = 0
+            mins_s = 0
+        chart_scores.append(avg_s)
+        chart_minutes.append(mins_s)
+
+    # Cognitive Domain Breakdown across all patient sessions
+    all_patient_sessions = list(GameSession.objects.filter(user=patient_user))
+    domain_defs = [
+        ('Visual & Spatial Recall', ('memory_match', 'gentle_garden'), 'spa'),
+        ('Short-Term Working Memory', ('sequence',), 'notifications_active'),
+        ('Familiar Recognition', ('picture_recognition',), 'yard'),
+        ('Language & Verbal Recall', ('word_recall',), 'auto_stories'),
     ]
+    domain_stats = []
+    for label, types, icon in domain_defs:
+        matched = [s for s in all_patient_sessions if s.game_type in types]
+        avg_score = round(sum(s.score for s in matched) / len(matched)) if matched else 0
+        domain_stats.append({
+            'label': label,
+            'icon': icon,
+            'count': len(matched),
+            'avg_score': avg_score,
+        })
+
+    # Gentle Weekly Insight summary
+    p_name = (patient_user.first_name or patient_user.username).split()[0] if patient_user else 'Patient'
+    diff = len(this_week_sessions) - len(prev_week_sessions)
+    if len(this_week_sessions) == 0:
+        weekly_insight = f"No cognitive activities logged for {p_name} yet this week — a gentle Memory Match or Garden session is a great way to start."
+    elif diff > 0:
+        weekly_insight = f"{p_name} completed {len(this_week_sessions)} gentle sessions this week ({diff} more than last week) with steady engagement."
+    elif diff == 0:
+        weekly_insight = f"{p_name} maintained a steady rhythm of {len(this_week_sessions)} gentle sessions this week."
+    else:
+        weekly_insight = f"{p_name} completed {len(this_week_sessions)} sessions this week. Consider sharing a warm voice note or playing a short game together."
 
     sent_messages = CaregiverMessage.objects.filter(caregiver=user).order_by('-created_at') if _is_caregiver(user) else []
+    is_linked = bool(getattr(getattr(user, 'profile', None), 'linked_patient', None)) if _is_caregiver(user) else True
+    companion_phone = getattr(getattr(patient_user, 'profile', None), 'companion_phone', '') or '5550192'
 
     context = {
         'game_sessions': game_sessions,
         'caregiver_logs': caregiver_logs,
         'latest_log': latest_log,
         'memories_count': memories_count,
+        'latest_memory': latest_memory,
+        'patient_reminders': patient_reminders,
         'next_reminder': next_reminder,
         'chart_days_json': json.dumps(chart_days, ensure_ascii=False),
+        'chart_scores_json': json.dumps(chart_scores),
+        'chart_minutes_json': json.dumps(chart_minutes),
+        'domain_stats': domain_stats,
+        'weekly_insight': weekly_insight,
         'patient_user': patient_user,
-        'patient_name': (patient_user.first_name or patient_user.username).split()[0] if patient_user else 'Patient',
+        'patient_name': p_name,
         'caregiver_display_name': (user.first_name or user.username).split()[0] if _is_caregiver(user) else '',
         'sent_messages': sent_messages,
+        'is_linked': is_linked,
+        'companion_phone': companion_phone,
     }
     return render(request, 'caregiver.html', context)
+
+def _get_caregiver_target_patient(user):
+    if not _is_caregiver(user):
+        return None
+    return user.profile.linked_patient or User.objects.filter(profile__role='elderly').first()
+
+@require_POST
+def caregiver_add_reminder_view(request):
+    user = get_active_user(request)
+    if not user or not _is_caregiver(user):
+        return redirect('caregiver')
+    patient = _get_caregiver_target_patient(user)
+    if not patient:
+        return redirect('caregiver')
+    title = request.POST.get('title', '').strip()
+    time_str = request.POST.get('time_str', '').strip() or '3:00 PM'
+    category = request.POST.get('category', 'tea').strip()
+    icon_map = {
+        'tea': 'local_cafe',
+        'walk': 'spa',
+        'family': 'call',
+        'wellness': 'psychology',
+        'music': 'music_note',
+    }
+    if title:
+        Reminder.objects.create(
+            user=patient,
+            title=title,
+            time_str=time_str,
+            category=category,
+            icon=icon_map.get(category, 'schedule'),
+        )
+    return redirect('caregiver')
+
+@require_POST
+def caregiver_delete_reminder_view(request, reminder_id):
+    user = get_active_user(request)
+    if not user or not _is_caregiver(user):
+        return redirect('caregiver')
+    patient = _get_caregiver_target_patient(user)
+    if patient:
+        Reminder.objects.filter(id=reminder_id, user=patient).delete()
+    return redirect('caregiver')
+
+@require_POST
+def caregiver_add_memory_view(request):
+    user = get_active_user(request)
+    if not user or not _is_caregiver(user):
+        return redirect('caregiver')
+    patient = _get_caregiver_target_patient(user)
+    if not patient:
+        return redirect('caregiver')
+    title = request.POST.get('title', '').strip()
+    period = request.POST.get('period', '').strip() or 'Cherished Moment'
+    location = request.POST.get('location', '').strip() or 'Home'
+    description = request.POST.get('description', '').strip()
+    tag = request.POST.get('tag', 'family')
+    uploaded_photo = request.FILES.get('photo')
+    image_url = request.POST.get('image_url', '/static/images/stitch/img_6d9f6639cbef.jpg')
+    cg_name = (user.first_name or user.username).split()[0]
+
+    if title and description:
+        mem = Memory(
+            user=patient,
+            title=title,
+            period=period,
+            location=location,
+            description=description,
+            tag=tag,
+            image_url=image_url if not uploaded_photo else '',
+            audio_label=f"{cg_name}'s family note",
+            audio_duration="1:10",
+        )
+        if uploaded_photo:
+            mem.image_file = uploaded_photo
+        mem.save()
+    return redirect('caregiver')
+
+@require_POST
+def caregiver_link_patient_view(request):
+    user = get_active_user(request)
+    if not user or not _is_caregiver(user):
+        return redirect('caregiver')
+    code = request.POST.get('patient_code', '').strip().upper()
+    if code:
+        patient_profile = UserProfile.objects.filter(patient_code=code, role='elderly').first()
+        if patient_profile:
+            user.profile.linked_patient = patient_profile.user
+            user.profile.save(update_fields=['linked_patient'])
+    return redirect('caregiver')
+
+@require_POST
+def caregiver_update_phone_view(request):
+    user = get_active_user(request)
+    if not user or not _is_caregiver(user):
+        return redirect('caregiver')
+    patient = _get_caregiver_target_patient(user)
+    phone = request.POST.get('companion_phone', '').strip()
+    if patient and hasattr(patient, 'profile') and phone:
+        patient.profile.companion_phone = phone
+        patient.profile.save(update_fields=['companion_phone'])
+    return redirect('caregiver')
 
 # ==========================================
 # API ENDPOINTS
