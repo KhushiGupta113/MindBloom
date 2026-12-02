@@ -463,9 +463,10 @@ def caregiver_view(request):
     if latest_log:
         latest_log.display_hydration = latest_log.hydration_status or get_text('caregiver_hydration_default', lang)
     memories_count = Memory.objects.filter(user=patient_user).count()
-    latest_memory = Memory.objects.filter(user=patient_user).first()
-    if latest_memory:
-        localize_reminders_and_memories(None, [latest_memory], lang)
+    patient_memories = list(Memory.objects.filter(user=patient_user))
+    if patient_memories:
+        localize_reminders_and_memories(None, patient_memories, lang)
+    latest_memory = patient_memories[0] if patient_memories else None
 
     patient_reminders = list(Reminder.objects.filter(user=patient_user))
     localize_reminders_and_memories(patient_reminders, None, lang)
@@ -538,6 +539,7 @@ def caregiver_view(request):
         'caregiver_logs': caregiver_logs,
         'latest_log': latest_log,
         'memories_count': memories_count,
+        'patient_memories': patient_memories,
         'latest_memory': latest_memory,
         'patient_reminders': patient_reminders,
         'next_reminder': next_reminder,
@@ -631,6 +633,28 @@ def caregiver_add_memory_view(request):
             mem.image_file = uploaded_photo
         mem.save()
     return redirect('caregiver')
+
+@require_POST
+def delete_memory_view(request, memory_id):
+    """Delete a photo memory. Allowed for the patient owner or their linked caregiver."""
+    user = get_active_user(request)
+    if not user:
+        return JsonResponse({'success': False, 'error': 'Not authenticated'}, status=401)
+    try:
+        mem = Memory.objects.get(id=memory_id)
+        is_owner = (mem.user == user)
+        is_linked_cg = _is_caregiver(user) and (_get_caregiver_target_patient(user) == mem.user)
+        if not (is_owner or is_linked_cg):
+            return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
+        if mem.image_file:
+            try:
+                mem.image_file.delete(save=False)
+            except Exception:
+                pass
+        mem.delete()
+        return JsonResponse({'success': True, 'message': 'Memory deleted successfully'})
+    except Memory.DoesNotExist:
+        return JsonResponse({'success': False, 'error': 'Memory not found'}, status=404)
 
 @require_POST
 def caregiver_link_patient_view(request):

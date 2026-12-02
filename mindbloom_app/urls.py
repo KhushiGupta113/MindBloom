@@ -31,6 +31,7 @@ urlpatterns = [
     path('caregiver/link-patient/', views.caregiver_link_patient_view, name='caregiver_link_patient'),
     path('caregiver/update-phone/', views.caregiver_update_phone_view, name='caregiver_update_phone'),
     path('api/delete-audio/<int:message_id>/', views.delete_audio_message_view, name='delete_audio_message'),
+    path('api/delete-memory/<int:memory_id>/', views.delete_memory_view, name='delete_memory'),
 
     # APIs & Controls
     path('api/save-game/', views.save_game_api, name='save_game_api'),
