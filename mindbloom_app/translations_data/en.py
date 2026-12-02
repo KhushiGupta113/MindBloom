@@ -205,7 +205,7 @@ EN_TRANSLATIONS = {
     "sarah_notified": "Sarah was notified of your peaceful play! She left you this note:",
     "sarah_completion_quote": "“You're doing so wonderfully, Ma. Can't wait for our afternoon tea call.”",
     "listen_sarah_voice": "Listen to Sarah's Voice Note",
-    "recorded_with_love": "Recorded with love",
+    "recorded_with_love": "Recorded with love for you",
     "everything_saved_auto": "Everything is saved automatically to your journey history. You may rest your hands or close your screen at any moment.",
     "warm_tea_title": "Time for Warm Morning Tea?",
     "warm_tea_sub": "The morning sunlight is resting gently on the verandah. Perhaps a cup of Assam black tea or chamomile?",
@@ -378,4 +378,7 @@ EN_TRANSLATIONS = {
     "role_elderly_badge": "Elderly Patient",
     "role_caregiver_badge": "Caregiver",
     "portal_switch_prompt": "Switch to another family role",
+    "audio_messages_suffix": "'s Audio Messages",
+    "no_audio_messages_yet": "No audio messages yet",
+    "no_audio_messages_hint": "Voice greetings from your caregiver will appear here so you can listen anytime.",
 }

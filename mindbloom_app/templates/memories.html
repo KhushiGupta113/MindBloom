@@ -182,8 +182,8 @@
             <span class="material-symbols-outlined text-2xl">voicemail</span>
           </span>
           <div>
-            <h3 class="font-headline font-bold text-lg text-on-surface">{{ ACTIVE_CAREGIVER_NAME }}'s Audio Messages</h3>
-            <span class="text-xs text-on-surface-variant">Recorded with love for you</span>
+            <h3 class="font-headline font-bold text-lg text-on-surface">{{ ACTIVE_CAREGIVER_NAME }}{{ T.audio_messages_suffix }}</h3>
+            <span class="text-xs text-on-surface-variant">{{ T.recorded_with_love }}</span>
           </div>
         </div>
 
@@ -213,9 +213,9 @@
           {% else %}
             <div class="py-4 text-center space-y-2">
               <span class="material-symbols-outlined text-3xl text-primary/40">graphic_eq</span>
-              <p class="text-sm font-semibold text-on-surface">No audio messages yet</p>
+              <p class="text-sm font-semibold text-on-surface">{{ T.no_audio_messages_yet }}</p>
               <p class="text-xs text-on-surface-variant leading-relaxed">
-                When {{ ACTIVE_CAREGIVER_NAME }} sends a voice greeting, it will appear here so you can listen anytime.
+                {{ T.no_audio_messages_hint }}
               </p>
             </div>
           {% endif %}
