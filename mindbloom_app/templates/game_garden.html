@@ -171,6 +171,7 @@
   let gardenFlipped = [];
   let gardenMatched = 0;
   let gardenTurns = 0;
+  let gardenStartTime = Date.now();
 
   function initGardenGame() {
     gardenMatched = 0;
@@ -275,6 +276,10 @@
 
   function handleGardenComplete() {
     playGentleChime('celebration');
+    const mistakes = Math.max(0, gardenTurns - 4);
+    const comfortScore = Math.max(60, 100 - mistakes * 5);
+    const durationSeconds = Math.max(1, Math.round((Date.now() - gardenStartTime) / 1000));
+    const stars = mistakes <= 1 ? 3 : (mistakes <= 3 ? 2 : 1);
 
     fetch('/api/save-game/', {
       method: 'POST',
@@ -285,12 +290,12 @@
       body: JSON.stringify({
         game_type: 'gentle_garden',
         game_title: 'English Garden Blossoms: Relaxing Memory Pair',
-        score: 100,
+        score: comfortScore,
         moves: gardenTurns,
-        mistakes: Math.max(0, gardenTurns - 4),
+        mistakes: mistakes,
         pairs_found: 4,
-        duration_seconds: 130,
-        stars: 3,
+        duration_seconds: durationSeconds,
+        stars: stars,
         notes: "Bloomed all 4 English garden flowers with quiet joy."
       })
     })

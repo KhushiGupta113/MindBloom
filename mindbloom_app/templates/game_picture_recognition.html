@@ -189,6 +189,9 @@
 
   let currentQuestionIdx = 0;
   let correctAnswersCount = 0;
+  let recognitionMistakes = 0;
+  let recognitionMoves = 0;
+  let recognitionStartTime = Date.now();
 
   function renderQuestion(idx) {
     const q = QUESTIONS[idx];
@@ -226,6 +229,7 @@
 
   function handleChoiceClick(cardEl, choice, q) {
     playGentleChime('tap');
+    recognitionMoves++;
 
     if (choice.isCorrect) {
       playGentleChime('bell');
@@ -257,6 +261,7 @@
       }, 1400);
 
     } else {
+      recognitionMistakes++;
       playGentleChime('hint');
       cardEl.classList.add('bg-[#FAF3E3]');
       setTimeout(() => {
@@ -267,6 +272,9 @@
 
   function handleRecognitionComplete() {
     playGentleChime('celebration');
+    const comfortScore = Math.max(60, 100 - recognitionMistakes * 5);
+    const durationSeconds = Math.max(1, Math.round((Date.now() - recognitionStartTime) / 1000));
+    const stars = recognitionMistakes <= 1 ? 3 : (recognitionMistakes <= 3 ? 2 : 1);
 
     fetch('/api/save-game/', {
       method: 'POST',
@@ -277,12 +285,12 @@
       body: JSON.stringify({
         game_type: 'picture_recognition',
         game_title: 'Picture Recognition: Familiar Comforts',
-        score: 100,
-        moves: QUESTIONS.length,
-        mistakes: 0,
+        score: comfortScore,
+        moves: recognitionMoves,
+        mistakes: recognitionMistakes,
         pairs_found: QUESTIONS.length,
-        duration_seconds: 90,
-        stars: 3,
+        duration_seconds: durationSeconds,
+        stars: stars,
         notes: "Identified Jasmine blossom, brass bell, and traditional silk loom with gentle clarity."
       })
     })

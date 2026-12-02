@@ -140,6 +140,9 @@
   ];
 
   let recalledCount = 0;
+  let recallMistakes = 0;
+  let recallMoves = 0;
+  let recallStartTime = Date.now();
 
   function initRecallGame() {
     recalledCount = 0;
@@ -184,6 +187,7 @@
 
   function handleRecallClick(cardEl, item) {
     if (cardEl.dataset.selected === 'true') return;
+    recallMoves++;
     playGentleChime('tap');
 
     if (item.isTarget) {
@@ -203,6 +207,7 @@
         handleRecallComplete();
       }
     } else {
+      recallMistakes++;
       playGentleChime('hint');
       cardEl.classList.add('bg-[#FAF3E3]');
       setTimeout(() => {
@@ -214,6 +219,9 @@
   function handleRecallComplete() {
     playGentleChime('celebration');
     document.getElementById('recallStatusTitle').textContent = tr('recall_complete_msg', "Splendid memory! All 3 treasures recalled with warmth.");
+    const comfortScore = Math.max(60, 100 - recallMistakes * 5);
+    const durationSeconds = Math.max(1, Math.round((Date.now() - recallStartTime) / 1000));
+    const stars = recallMistakes <= 1 ? 3 : (recallMistakes <= 3 ? 2 : 1);
 
     fetch('/api/save-game/', {
       method: 'POST',
@@ -224,12 +232,12 @@
       body: JSON.stringify({
         game_type: 'word_recall',
         game_title: 'Word & Picture Recall: Treasures of Home',
-        score: 100,
-        moves: 3,
-        mistakes: 0,
+        score: comfortScore,
+        moves: recallMoves,
+        mistakes: recallMistakes,
         pairs_found: 3,
-        duration_seconds: 110,
-        stars: 3,
+        duration_seconds: durationSeconds,
+        stars: stars,
         notes: "Recalled Traditional Silk Loom, Jasmine blossom, and Brass Bell with serenity."
       })
     })

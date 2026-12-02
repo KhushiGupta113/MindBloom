@@ -197,6 +197,9 @@
   let currentSequence = [SEQUENCE_ITEMS[0], SEQUENCE_ITEMS[1], SEQUENCE_ITEMS[2]];
   let userPicks = [];
   let isDemonstrating = false;
+  let sequenceMistakes = 0;
+  let sequenceMoves = 0;
+  let sequenceStartTime = Date.now();
 
   function initSequenceGame() {
     userPicks = [];
@@ -332,6 +335,7 @@
     cardEl.classList.add('is-flipped');
 
     const expectedItem = currentSequence[userPicks.length];
+    sequenceMoves++;
     playGentleChime('tap');
 
     if (item.id === expectedItem.id) {
@@ -346,6 +350,7 @@
       }
     } else {
       // Gentle hint mistake
+      sequenceMistakes++;
       playGentleChime('hint');
       const banner = document.getElementById('feedbackBanner');
       banner.className = 'p-4 rounded-xl bg-[#FAF3E3] border border-[#DFD6BF] text-[#6E5523] text-center font-medium text-base animate-in fade-in';
@@ -368,7 +373,11 @@
 
     document.getElementById('step3Indicator').className = 'flex items-center gap-3 bg-secondary-container text-primary px-4 py-2 rounded-xl font-bold';
 
-    // Save game session to SQLite
+    const comfortScore = Math.max(60, 100 - sequenceMistakes * 5);
+    const durationSeconds = Math.max(1, Math.round((Date.now() - sequenceStartTime) / 1000));
+    const stars = sequenceMistakes <= 1 ? 3 : (sequenceMistakes <= 3 ? 2 : 1);
+
+    // Save game session
     fetch('/api/save-game/', {
       method: 'POST',
       headers: {
@@ -378,13 +387,13 @@
       body: JSON.stringify({
         game_type: 'sequence',
         game_title: 'Remember the Sequence: Morning Chimes',
-        score: 95,
-        moves: currentSequence.length,
-        mistakes: 0,
+        score: comfortScore,
+        moves: sequenceMoves,
+        mistakes: sequenceMistakes,
         pairs_found: currentSequence.length,
-        duration_seconds: 120,
-        stars: 3,
-        notes: "Followed the 3-step chimes rhythm effortlessly."
+        duration_seconds: durationSeconds,
+        stars: stars,
+        notes: "Followed the 3-step chimes rhythm with calm focus."
       })
     })
     .then(r => r.json())
