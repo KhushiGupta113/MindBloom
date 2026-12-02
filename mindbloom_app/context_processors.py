@@ -36,6 +36,8 @@ def mindbloom_context(request):
                 raw_cg = (linked_cg.first_name or linked_cg.username or 'Caregiver').strip()
                 active_caregiver_name = raw_cg.split()[0] if raw_cg else 'Caregiver'
         elif profile.role == 'caregiver':
+            raw_cg = (request.user.first_name or request.user.username or 'Caregiver').strip()
+            active_caregiver_name = raw_cg.split()[0] if raw_cg else 'Caregiver'
             # Use linked patient, else fall back to any elderly user
             from django.contrib.auth.models import User as AuthUser
             patient = profile.linked_patient or AuthUser.objects.filter(profile__role='elderly').first()
