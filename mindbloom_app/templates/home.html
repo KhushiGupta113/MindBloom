@@ -40,20 +40,6 @@
           {{ T.good_morning_sub }}
         </p>
 
-        <!-- Status Badges -->
-        <div class="flex flex-wrap items-center gap-3 pt-2">
-          <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-secondary-fixed text-on-secondary-fixed text-sm font-semibold">
-            <span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">check_circle</span>
-            <span>{{ T.tea_enjoyed }}</span>
-          </div>
-          <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container text-on-surface-variant text-sm font-medium">
-            <span class="material-symbols-outlined text-lg">schedule</span>
-            <span>{{ T.garden_stroll }}</span>
-          </div>
-          <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container text-on-surface-variant text-sm font-medium">
-            <span class="material-symbols-outlined text-lg text-primary">spa</span>
-            <span>{{ T.activities_ready }}</span>
-          </div>
         <!-- Completed Reminder Badges (Max 4) -->
         <div id="heroCompletedBadges" class="{% if not completed_reminders %}hidden {% endif %}flex flex-wrap items-center gap-3 pt-2">
           {% for r in completed_reminders %}
@@ -294,7 +280,6 @@
           <p class="text-sm text-on-surface-variant">{{ T.gentle_flow_sub }}</p>
         </div>
       </div>
-      <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant">
       <span id="scheduleDayPill" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant">
         {{ T.wednesday_schedule }}
       </span>
@@ -302,19 +287,16 @@
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       {% for r in reminders %}
-        <div class="p-4 rounded-xl border {% if r.is_completed %}bg-surface-container-low border-outline-variant/60 opacity-80{% else %}bg-surface border-outline-variant{% endif %} flex items-center justify-between gap-4 transition-all">
         <div data-reminder-id="{{ r.id }}"
              data-reminder-title="{{ r.display_title|default:r.title }}"
              data-completed="{% if r.is_completed %}true{% else %}false{% endif %}"
              class="reminder-card p-4 rounded-xl border {% if r.is_completed %}bg-surface-container-low border-outline-variant/60 opacity-80{% else %}bg-surface border-outline-variant{% endif %} flex items-center justify-between gap-4 transition-all">
           <div class="flex items-center gap-4">
             <button onclick="toggleReminder({{ r.id }}, this)" 
-                    class="w-8 h-8 rounded-full border-2 {% if r.is_completed %}bg-primary border-primary text-on-primary{% else %}border-outline text-transparent hover:border-primary{% endif %} flex items-center justify-center transition-all">
                     class="reminder-check-btn w-8 h-8 rounded-full border-2 {% if r.is_completed %}bg-primary border-primary text-on-primary{% else %}border-outline text-transparent hover:border-primary{% endif %} flex items-center justify-center transition-all">
               <span class="material-symbols-outlined text-lg">check</span>
             </button>
             <div>
-              <p class="text-base font-semibold {% if r.is_completed %}line-through text-on-surface-variant{% else %}text-on-surface{% endif %}">
               <p class="reminder-title text-base font-semibold {% if r.is_completed %}line-through text-on-surface-variant{% else %}text-on-surface{% endif %}">
                 {{ r.display_title|default:r.title }}
               </p>
@@ -325,10 +307,8 @@
             </div>
           </div>
           {% if r.is_completed %}
-            <span class="text-xs px-2.5 py-1 rounded-full bg-secondary-container text-primary font-bold">{{ T.done }}</span>
             <span class="reminder-status-pill text-xs px-2.5 py-1 rounded-full bg-secondary-container text-primary font-bold">{{ T.done }}</span>
           {% else %}
-            <span class="text-xs px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant">{{ T.upcoming }}</span>
             <span class="reminder-status-pill text-xs px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant">{{ T.upcoming }}</span>
           {% endif %}
         </div>
@@ -384,7 +364,6 @@
 
 {% block extra_scripts %}
 <script>
-  // Toggle Reminder via AJAX
   const DONE_LABEL = "{{ T.done|escapejs }}";
   const UPCOMING_LABEL = "{{ T.upcoming|escapejs }}";
 
@@ -433,7 +412,6 @@
     .then(data => {
       if (data.success) {
         playGentleChime(data.is_completed ? 'success' : 'hint');
-        window.location.reload();
         const card = btn.closest('.reminder-card');
         if (card) {
           const isDone = Boolean(data.is_completed);
@@ -495,211 +473,243 @@
     }
   }
 
-  // ---- Live Date, Weather, Location & Time-Aware Greeting (Localized) ----
+  // ---- Live Date, Weather, Location & Time-Aware Greeting (Language-Aware) ----
   (function initLiveHeroBanner() {
-    const activeLang = "{{ LANG_CODE|default:'en'|escapejs }}";
     const pillEl = document.getElementById('liveStatusPill');
     const greetingEl = document.getElementById('heroGreeting');
     const scheduleDayEl = document.getElementById('scheduleDayPill');
 
-    const LOCALES = {
+    const rawLang = ("{{ LANG_CODE|default:'en'|escapejs }}" || 'en').toLowerCase();
+    const langAliases = { brx: 'bodo', grt: 'garo', lus: 'miz', trp: 'kok' };
+    const activeLang = langAliases[rawLang] || rawLang;
+
+    const LIVE_I18N = {
       en: {
-        days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+        weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
         months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-        scheduleSuffix: 'Schedule',
-        loadingWeather: 'Loading weather...',
-        locating: 'Locating...',
-        yourLocation: 'Your Location',
-        fallbackLocation: 'Assam Tea Garden Breeze',
         weather: {
-          clear: 'Clear & Sunny', mild: 'Sunny & Mild', cloudy: 'Partly Cloudy',
+          clear: 'Clear & Sunny', sunny_mild: 'Sunny & Mild', cloudy: 'Partly Cloudy',
           mist: 'Gentle Mist', drizzle: 'Light Drizzle', rain: 'Gentle Rain',
           snow: 'Light Snow', showers: 'Passing Showers', storm: 'Thunderstorms', calm: 'Calm & Mild'
         },
-        geoLang: 'en'
+        loading_weather: 'Loading weather...',
+        locating: 'Locating...',
+        your_location: 'Your Location',
+        fallback_location: 'Assam Tea Garden Breeze',
+        temp_unit: '°C',
+        schedule_fmt: (w) => `${w} Schedule`,
+        geo_lang: 'en',
+        morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening'
       },
       as: {
-        days: ['দেওবাৰ', 'সোমবাৰ', 'মঙলবাৰ', 'বুধবাৰ', 'বৃহস্পতিবাৰ', 'শুক্ৰবাৰ', 'শনিবাৰ'],
+        weekdays: ['দেওবাৰ', 'সোমবাৰ', 'মঙ্গলবাৰ', 'বুধবাৰ', 'বৃহস্পতিবাৰ', 'শুক্ৰবাৰ', 'শনিবাৰ'],
         months: ['জানুৱাৰী', 'ফেব্ৰুৱাৰী', 'মাৰ্চ', 'এপ্ৰিল', 'মে’', 'জুন', 'জুলাই', 'আগষ্ট', 'ছেপ্টেম্বৰ', 'অক্টোবৰ', 'নৱেম্বৰ', 'ডিচেম্বৰ'],
-        scheduleSuffix: 'সময়সূচী',
-        loadingWeather: 'বতৰ লোড হৈ আছে...',
-        locating: 'অৱস্থান বিচৰা হৈছে...',
-        yourLocation: 'আপোনাৰ অৱস্থান',
-        fallbackLocation: 'অসমৰ চাহ বাগিচাৰ মৃদু বতাহ',
         weather: {
-          clear: 'পৰিষ্কাৰ আৰু ৰ’দাল', mild: 'ৰ’দাল আৰু কোমল', cloudy: 'আংশিক ডাৱৰীয়া',
-          mist: 'পাতল কুঁৱলী', drizzle: 'হালকা বৰষুণ', rain: 'কোমল বৰষুণ',
-          snow: 'হালকা তুষাৰপাত', showers: 'চমকা বৰষুণ', storm: 'ধুমুহা-বৰষুণ', calm: 'শান্ত আৰু কোমল'
+          clear: 'ফৰকাল আৰু ৰ’দ', sunny_mild: 'ৰ’দঘাই আৰু শান্ত বতৰ', cloudy: 'আংশিক ডাৱৰীয়া',
+          mist: 'পাতল কুঁৱলী', drizzle: 'জিমজিম বৰষুণ', rain: 'মৃদু বৰষুণ',
+          snow: 'পাতল বৰফ', showers: 'মাজে মাজে বৰষুণ', storm: 'ধুমুহা-বৰষুণ', calm: 'শান্ত বতৰ'
         },
-        geoLang: 'as'
+        loading_weather: 'বতৰৰ খবৰ অনা হৈছে...',
+        locating: 'স্থান নিৰ্ণয় হৈছে...',
+        your_location: 'আপোনাৰ স্থান',
+        fallback_location: 'অসম চাহ বাগিচাৰ বতাহ',
+        temp_unit: '°C',
+        schedule_fmt: (w) => `${w}ৰ কাৰ্যসূচী`,
+        geo_lang: 'as',
+        morning: 'শুভ প্ৰভাত', afternoon: 'শুভ অপৰাহ্ণ', evening: 'শুভ সন্ধিয়া'
       },
       ne: {
-        days: ['आइतबार', 'सोमबार', 'मंगलबार', 'बुधबार', 'बिहिबार', 'शुक्रबार', 'शनिबार'],
+        weekdays: ['आइतबार', 'सोमबार', 'मंगलबार', 'बुधबार', 'बिहिबार', 'शुक्रबार', 'शनिबार'],
         months: ['जनवरी', 'फेब्रुअरी', 'मार्च', 'अप्रिल', 'मे', 'जुन', 'जुलाई', 'अगस्ट', 'सेप्टेम्बर', 'अक्टोबर', 'नोभेम्बर', 'डिसेम्बर'],
-        scheduleSuffix: 'तालिका',
-        loadingWeather: 'मौसम लोड हुँदैछ...',
-        locating: 'स्थान खोजिँदैछ...',
-        yourLocation: 'तपाईंको स्थान',
-        fallbackLocation: 'असम चिया बगानको हावा',
         weather: {
-          clear: 'सफा र घमाइलो', mild: 'घमाइलो र शीतल', cloudy: 'आंशिक बदली',
-          mist: 'हल्का कुहिरो', drizzle: 'हल्का सिमसिमे पानी', rain: 'हल्का वर्षा',
-          snow: 'हल्का हिमपात', showers: 'छिटपुट वर्षा', storm: 'हावाहुरी र वर्षा', calm: 'शान्त र शीतल'
+          clear: 'सफा र घमाइलो', sunny_mild: 'घमाइलो र शान्त', cloudy: 'आंशिक बदली',
+          mist: 'हल्का कुहिरो', drizzle: 'सिमसिमे पानी', rain: 'हल्का वर्षा',
+          snow: 'हल्का हिउँ', showers: 'छिटफुट वर्षा', storm: 'मेघगर्जन सहित वर्षा', calm: 'शान्त मौसम'
         },
-        geoLang: 'ne'
-      },
-      mni: {
-        days: ['নোংমাইজিং', 'নিংথৌকাবা', 'লৈবাকপোকপা', 'য়ুমশকৈশা', 'শগোলশেন', 'ইরাই', 'থাংজ'],
-        months: ['জানুৱারী', 'ফেব্রুৱারী', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'],
-        scheduleSuffix: 'থৌরাং',
-        loadingWeather: 'নোং-চিঙ লৌখৎলি...',
-        locating: 'মফম থিরি...',
-        yourLocation: 'অদোমগী মফম',
-        fallbackLocation: 'আসাম চা বাগানগী নুংশিৎ',
-        weather: {
-          clear: 'শেংবা অমসুং নুংশা থোকপা', mild: 'নুংশা থোকপা', cloudy: 'লৈচিল লৈবা',
-          mist: 'লৈচিল-লৈখা', drizzle: 'নোং পিক্না চুবা', rain: 'নোং চুবা',
-          snow: 'উন তাবা', showers: 'নোং খরা চুবা', storm: 'নুংশিৎ-নোংজু', calm: 'ইংথবা'
-        },
-        geoLang: 'en'
+        loading_weather: 'मौसम लोड हुँदैछ...',
+        locating: 'स्थान पत्ता लगाउँदै...',
+        your_location: 'तपाईंको स्थान',
+        fallback_location: 'असम चिया बगानको हावा',
+        temp_unit: '°C',
+        schedule_fmt: (w) => `${w}को तालिका`,
+        geo_lang: 'ne',
+        morning: 'शुभ प्रभात', afternoon: 'शुभ अपराह्न', evening: 'शुभ सन्ध्या'
       },
       bodo: {
-        days: ['रबिबार', 'समबार', 'मंगलबार', 'बुदबार', 'बिसथिबार', 'सुखुरबार', 'सुनिबार'],
-        months: ['जानुवारि', 'फेब्रुवारि', 'मार्स', 'एप्रिल', 'मे', 'जुन', 'जुलाइ', 'आगस्त', 'सेप्तेम्बर', 'अक्तबर', 'नभेम्बर', 'दिसेम्बर'],
-        scheduleSuffix: 'फारि',
-        loadingWeather: 'बथोर लाबोगासिनो...',
-        locating: 'थावनि नागिरगासिनो...',
-        yourLocation: 'नोंथांनि थावनि',
-        fallbackLocation: 'आसाम सा बागाननि गुसु बार',
+        weekdays: ['रबिबार', 'समबार', 'मंगलबार', 'बुदबार', 'बिसथिबार', 'सुखुरबार', 'सनिबार'],
+        months: ['जानुवारि', 'फेब्रुवारि', 'मार्स', 'एप्रिल', 'मे', 'जुन', 'जुलाइ', 'आगस्त', 'सेप्तेम्बर', 'अक्तबर', 'नबेम्बर', 'दिसेम्बर'],
         weather: {
-          clear: 'स्रां आरो सानदुं', mild: 'सानदुं आरो गुरै', cloudy: 'जोमै खोबथानाय',
-          mist: 'खोवा', drizzle: 'फिसा अखा', rain: 'गुरै अखा',
-          snow: 'बरफ गोग्लैनाय', showers: 'अखा हानाय', storm: 'बारहुंखा', calm: 'गोजोन आरो गुरै'
+          clear: 'गोजोन सानदुं', sunny_mild: 'सानदुं आरो गोजोन', cloudy: 'जोमै दाबसे',
+          mist: 'गुरै कुवा', drizzle: 'गुरै अखा', rain: 'अखा हानाय',
+          snow: 'बरफ', showers: 'अखा', storm: 'बारहुंखा', calm: 'गोजोन बोथोर'
         },
-        geoLang: 'en'
+        loading_weather: 'बोथोर नायगासिनो...',
+        locating: 'थावनि नागिरगासिनो...',
+        your_location: 'नोंथांनि थावनि',
+        fallback_location: 'आसाम साहा बागाननि बार',
+        temp_unit: '°C',
+        schedule_fmt: (w) => `${w}नि हाबाफारि`,
+        geo_lang: 'en'
+      },
+      mni: {
+        weekdays: ['নোংমাইজিং', 'নিংথৌকাবা', 'লৈবাকপোকপা', 'য়ুমশকৈশা', 'শগোলশেন', 'ইরাই', 'থাংজা'],
+        months: ['জানুৱারী', 'ফেব্রুৱারী', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'],
+        weather: {
+          clear: 'নুংশা ঙানবা', sunny_mild: 'নুংশা অমসুং ইংবা', cloudy: 'লৈচিল খরা খাবা',
+          mist: 'লৈচিল কুম্বা', drizzle: 'নোং খরা চুবা', rain: 'নোং চুবা',
+          snow: 'উন তাবা', showers: 'নোং চুবা', storm: 'নোং-নুংশিৎ', calm: 'ইংবা নোংজু'
+        },
+        loading_weather: 'নোং-নুংশিৎ লৌখৎলি...',
+        locating: 'মফম থিরি...',
+        your_location: 'অদোমগী মফম',
+        fallback_location: 'আসাম চা বাগানগী নুংশিৎ',
+        temp_unit: '°C',
+        schedule_fmt: (w) => `${w}গী থৌরাং`,
+        geo_lang: 'bn'
       },
       kha: {
-        days: ['Sngi U Blei', 'Sngi Nyngkong', 'Sngi Ba-ar', 'Sngi Balang', 'Sngi Palei', 'Sngi Thohdieng', 'Sngi Saitjain'],
+        weekdays: ['Sngi U Blei', 'Sngi Nyngkong', 'Sngi Ba-ar', 'Sngi Balang', 'Sngi Palei', 'Sngi Thohdieng', 'Sngi Saitjain'],
         months: ['Kyllalyngkot', 'Rymphang', 'Lber', 'Ïaiong', 'Jymmang', 'Jylliew', 'Naitung', 'Nailar', 'Nailur', 'Risaw', 'Naiwieng', 'Nohprah'],
-        scheduleSuffix: 'Jingbeit',
-        loadingWeather: 'Dang wad ïa ka suiñbneng...',
-        locating: 'Dang wad jaka...',
-        yourLocation: 'Ka Jaka Jong Phi',
-        fallbackLocation: 'Ka Lyer Kper Sha Assam',
         weather: {
-          clear: 'Sngi ba shai', mild: 'Sngi ba jem', cloudy: 'Ba don lyoh',
-          mist: 'Lyoh ba jem', drizzle: 'Slap ba jem', rain: 'Slap ba jai',
-          snow: 'Thah', showers: 'Slap shibit', storm: 'Erïong', calm: 'Jem bad jai'
+          clear: 'Bha ka sngi', sunny_mild: 'Sngi ba jaijai', cloudy: 'Ba bun lyoh',
+          mist: 'Lyoh ba jem', drizzle: 'Slap rit', rain: 'Slap',
+          snow: 'Thah', showers: 'Slap khyndiat', storm: 'Eriong', calm: 'Suin bneng ba jaijai'
         },
-        geoLang: 'en'
+        loading_weather: 'Dang wad ïa ka suin bneng...',
+        locating: 'Dang wad jaka...',
+        your_location: 'Ka jaka jong phi',
+        fallback_location: 'Ka lyer kper sha Assam',
+        temp_unit: '°C',
+        schedule_fmt: (w) => `Ka prokram ${w}`,
+        geo_lang: 'en'
       },
       garo: {
-        days: ['Robibar', 'Sombar', 'Monggolbar', 'Budbar', 'Bristibar', 'Sukrobar', 'Sonibar'],
+        weekdays: ['Robibar', 'Sombar', 'Mongolbar', 'Budbar', 'Brihostibar', 'Sukrobar', 'Sonibar'],
         months: ['Januari', 'Februari', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-        scheduleSuffix: 'Kamo',
-        loadingWeather: 'Balwa-chi sandenga...',
-        locating: 'Biapko sandenga...',
-        yourLocation: 'Nang·ni Biap',
-        fallbackLocation: 'Assam Cha Baganni Balwa',
         weather: {
-          clear: 'Seng·a aro Sal', mild: 'Sal aro Ka·sina', cloudy: 'Aram rong·a',
-          mist: 'Ku·uri', drizzle: 'Mikcha jrika', rain: 'Mikka jrika',
-          snow: 'Su·uri', showers: 'Mikka on·tisa', storm: 'Balwa mikka', calm: 'Ka·sina aro Tom·toma'
+          clear: 'Sal teng·a', sunny_mild: 'Sal teng·a aro ka·sina', cloudy: 'Aram pang·a',
+          mist: 'Ku·uri', drizzle: 'Mikka bilsa', rain: 'Mikka waa',
+          snow: 'Su·uri', showers: 'Mikka', storm: 'Balwa mikka', calm: 'Ka·sina bilsa'
         },
-        geoLang: 'en'
+        loading_weather: 'Sal-balwa ko sandenga...',
+        locating: 'Biapko sandenga...',
+        your_location: 'Nang·ni Biap',
+        fallback_location: 'Assam Cha Baganni Balwa',
+        temp_unit: '°C',
+        schedule_fmt: (w) => `${w}ni Kamrang`,
+        geo_lang: 'en'
       },
       miz: {
-        days: ['Pathianni', 'Thawhṭanni', 'Thawhlehni', 'Nilaini', 'Ningani', 'Zirtawpni', 'Inrinni'],
+        weekdays: ['Pathianni', 'Thawhṭanni', 'Thawhlehni', 'Nilaini', 'Ningani', 'Zirtawpni', 'Inrinni'],
         months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-        scheduleSuffix: 'Ruahmanna',
-        loadingWeather: 'Khawchin a la mek...',
-        locating: 'Awmna hmun a zawng mek...',
-        yourLocation: 'I Awmna Hmun',
-        fallbackLocation: 'Assam Thingpui Huan Thlifim',
         weather: {
-          clear: 'Khua a thiang', mild: 'Ni sa leh boruak nuam', cloudy: 'Chhum a zing',
-          mist: 'Tiauchhum', drizzle: 'Ruah phingphisiau', rain: 'Ruah sur',
-          snow: 'Vur tla', showers: 'Ruah sur zeuh zeuh', storm: 'Thlipui leh ruah', calm: 'Boruak nuam leh dai'
+          clear: 'Khua a thiang', sunny_mild: 'Ni a sa nuam', cloudy: 'Chhum a zing',
+          mist: 'Tiauchhum', drizzle: 'Ruah phingphisiau', rain: 'Ruah a sur',
+          snow: 'Vur', showers: 'Ruah mal', storm: 'Thli leh ruah', calm: 'Khua a nuam'
         },
-        geoLang: 'en'
+        loading_weather: 'Khua chanchin lak mek...',
+        locating: 'Hmun zawn mek...',
+        your_location: 'I awmna hmun',
+        fallback_location: 'Assam Thingpui Huan Thlifim',
+        temp_unit: '°C',
+        schedule_fmt: (w) => `${w} Hun Ruahman`,
+        geo_lang: 'en'
       },
       kok: {
-        days: ['Robibar', 'Sombar', 'Mongolbar', 'Budhbar', 'Brihospotibar', 'Sukrobar', 'Sonibar'],
+        weekdays: ['Robibar', 'Sombar', 'Mongolbar', 'Budbar', 'Brespotibar', 'Sukrobar', 'Sonibar'],
         months: ['Januari', 'Februari', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-        scheduleSuffix: 'Samung',
-        loadingWeather: 'Nokbar naitongo...',
-        locating: 'Thaini naitongo...',
-        yourLocation: 'Nini Thai',
-        fallbackLocation: 'Assam Cha Bagan Nokbar',
         weather: {
-          clear: 'Kuchuk & Sal', mild: 'Sal & Kwrwi', cloudy: 'Chumui',
-          mist: 'Kua', drizzle: 'Watwi kisa', rain: 'Watwi',
-          snow: 'Borof', showers: 'Watwi kisa', storm: 'Nokbar-watwi', calm: 'Kwrwi & Kothoma'
+          clear: 'Sanna chikon', sunny_mild: 'Sanna kwsang', cloudy: 'Chumui',
+          mist: 'Kuwa', drizzle: 'Watwi kisa', rain: 'Watwi',
+          snow: 'Borop', showers: 'Watwi', storm: 'Nobar watwi', calm: 'Botor kwsang'
         },
-        geoLang: 'en'
+        loading_weather: 'Botor naigwi tongo...',
+        locating: 'Thaini naigwi tongo...',
+        your_location: 'Nini Thaini',
+        fallback_location: 'Assam Cha Baganni Nobar',
+        temp_unit: '°C',
+        schedule_fmt: (w) => `${w}ni Samung`,
+        geo_lang: 'en'
       }
     };
 
-    const L = LOCALES[activeLang] || LOCALES.en;
+    const t = LIVE_I18N[activeLang] || LIVE_I18N.en;
+
+    function toLocalDigits(num) {
+      if (activeLang === 'as' || activeLang === 'mni') {
+        const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+        return String(num).replace(/\d/g, d => bnDigits[d]);
+      }
+      if (activeLang === 'ne' || activeLang === 'bodo') {
+        const devDigits = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+        return String(num).replace(/\d/g, d => devDigits[d]);
+      }
+      return String(num);
+    }
 
     function getFormattedDate(date) {
-      const dayName = L.days[date.getDay()];
-      const monthName = L.months[date.getMonth()];
-      return `${dayName}, ${monthName} ${date.getDate()}`;
+      const weekday = t.weekdays[date.getDay()];
+      const month = t.months[date.getMonth()];
+      const day = toLocalDigits(date.getDate());
+      if (activeLang === 'as' || activeLang === 'ne' || activeLang === 'bodo' || activeLang === 'mni') {
+        return `${weekday}, ${day} ${month}`;
+      }
+      return `${weekday}, ${month} ${day}`;
     }
 
     function updateTimeAwareGreeting() {
       if (!greetingEl) return;
       const hour = new Date().getHours();
-      let timePrefix = 'Good morning';
+      let period = 'morning';
       if (hour >= 12 && hour < 17) {
-        timePrefix = 'Good afternoon';
+        period = 'afternoon';
       } else if (hour >= 17 || hour < 5) {
-        timePrefix = 'Good evening';
+        period = 'evening';
       }
 
       const currentText = greetingEl.textContent.trim();
       if (/^Good\s+(morning|afternoon|evening)/i.test(currentText)) {
-        greetingEl.textContent = currentText.replace(/^Good\s+(morning|afternoon|evening)/i, timePrefix);
+        const prefix = LIVE_I18N.en[period];
+        greetingEl.textContent = currentText.replace(/^Good\s+(morning|afternoon|evening)/i, prefix);
+      } else if (t[period] && /^(শুভ প্ৰভাত|শুভ অপৰাহ্ণ|শুভ সন্ধিয়া)/.test(currentText)) {
+        greetingEl.textContent = currentText.replace(/^(শুভ প্ৰভাত|শুভ অপৰাহ্ণ|শুভ সন্ধিয়া)/, t[period]);
+      } else if (t[period] && /^(शुभ प्रभात|शुभ अपराह्न|शुभ सन्ध्या)/.test(currentText)) {
+        greetingEl.textContent = currentText.replace(/^(शुभ प्रभात|शुभ अपराह्न|शुभ सन्ध्या)/, t[period]);
       }
     }
 
     function describeWeatherCode(code) {
-      const w = L.weather;
-      if (code === 0) return w.clear;
-      if (code === 1 || code === 2) return w.mild;
-      if (code === 3) return w.cloudy;
-      if (code === 45 || code === 48) return w.mist;
-      if (code >= 51 && code <= 57) return w.drizzle;
-      if (code >= 61 && code <= 67) return w.rain;
-      if (code >= 71 && code <= 77) return w.snow;
-      if (code >= 80 && code <= 82) return w.showers;
-      if (code >= 95) return w.storm;
-      return w.calm;
+      if (code === 0) return t.weather.clear;
+      if (code === 1 || code === 2) return t.weather.sunny_mild;
+      if (code === 3) return t.weather.cloudy;
+      if (code === 45 || code === 48) return t.weather.mist;
+      if (code >= 51 && code <= 57) return t.weather.drizzle;
+      if (code >= 61 && code <= 67) return t.weather.rain;
+      if (code >= 71 && code <= 77) return t.weather.snow;
+      if (code >= 80 && code <= 82) return t.weather.showers;
+      if (code >= 95) return t.weather.storm;
+      return t.weather.calm;
     }
 
-    let lastWeatherText = L.loadingWeather;
-    let lastLocationText = L.locating;
+    let lastWeatherText = t.loading_weather;
+    let lastLocationText = t.locating;
 
     function renderPill() {
-      if (!pillEl) return;
-      const dateStr = getFormattedDate(new Date());
-      pillEl.textContent = `${dateStr} • ${lastWeatherText} • ${lastLocationText}`;
       const now = new Date();
       if (pillEl) {
         const dateStr = getFormattedDate(now);
         pillEl.textContent = `${dateStr} • ${lastWeatherText} • ${lastLocationText}`;
       }
       if (scheduleDayEl) {
-        const weekday = L.days[now.getDay()];
-        scheduleDayEl.textContent = `${weekday} ${L.scheduleSuffix}`;
+        const weekday = t.weekdays[now.getDay()];
+        scheduleDayEl.textContent = t.schedule_fmt(weekday);
       }
     }
 
     async function fetchWeatherForCoords(lat, lon, fallbackLocationName) {
       try {
         const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`;
-        const geoUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=${L.geoLang}`;
+        const geoUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=${t.geo_lang || 'en'}`;
 
         const requests = [fetch(weatherUrl).then(r => r.ok ? r.json() : null)];
         if (!fallbackLocationName) {
@@ -709,34 +719,36 @@
         const [weatherData, geoData] = await Promise.all(requests);
 
         if (weatherData && weatherData.current) {
-          const temp = Math.round(weatherData.current.temperature_2m);
+          const temp = toLocalDigits(Math.round(weatherData.current.temperature_2m));
           const desc = describeWeatherCode(weatherData.current.weather_code);
-          lastWeatherText = `${desc}, ${temp}°C`;
+          lastWeatherText = `${desc}, ${temp}${t.temp_unit}`;
         } else {
-          lastWeatherText = `${L.weather.mild}, 21°C`;
+          lastWeatherText = `${t.weather.sunny_mild}, ${toLocalDigits(21)}${t.temp_unit}`;
         }
 
         if (fallbackLocationName) {
           lastLocationText = fallbackLocationName;
         } else if (geoData) {
-          lastLocationText = geoData.city || geoData.locality || geoData.principalSubdivision || L.yourLocation;
+          lastLocationText = geoData.city || geoData.locality || geoData.principalSubdivision || t.your_location;
         } else {
-          lastLocationText = L.fallbackLocation;
+          lastLocationText = t.fallback_location;
         }
       } catch (e) {
-        lastWeatherText = `${L.weather.mild}, 21°C`;
-        lastLocationText = fallbackLocationName || L.fallbackLocation;
+        lastWeatherText = `${t.weather.sunny_mild}, ${toLocalDigits(21)}${t.temp_unit}`;
+        lastLocationText = fallbackLocationName || t.fallback_location;
       }
       renderPill();
     }
 
     function loadFallbackAssam() {
-      fetchWeatherForCoords(26.6338, 92.8000, L.fallbackLocation);
+      // Tezpur, Assam coordinates for Assam Tea Garden Breeze fallback
+      fetchWeatherForCoords(26.6338, 92.8000, t.fallback_location);
     }
 
     updateTimeAwareGreeting();
     renderPill();
 
+    // Keep local date & greeting refreshed every minute
     setInterval(() => {
       updateTimeAwareGreeting();
       renderPill();
