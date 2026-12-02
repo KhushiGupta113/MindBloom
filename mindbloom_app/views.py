@@ -317,8 +317,8 @@ def memories_view(request):
 
     localize_reminders_and_memories(None, memories, lang)
     all_count = Memory.objects.filter(user=user).count()
-    # Received audio messages from caregiver (for elderly users)
-    received_messages = CaregiverMessage.objects.filter(patient=user).order_by('-created_at')[:5]
+    # Received audio messages from caregiver (for elderly users) - show all messages
+    received_messages = CaregiverMessage.objects.filter(patient=user).order_by('-created_at')
 
     context = {
         'memories': memories,
@@ -382,12 +382,23 @@ def send_audio_message_view(request):
     label = request.POST.get('label', '').strip() or f"Audio from {user.first_name or user.username}"
 
     if audio_file:
-        CaregiverMessage.objects.create(
+        import base64
+        import os
+        raw_bytes = audio_file.read()
+        content_type = getattr(audio_file, 'content_type', None) or 'audio/webm'
+        b64 = base64.b64encode(raw_bytes).decode('ascii')
+        audio_data = f"data:{content_type};base64,{b64}"
+        audio_file.seek(0)
+
+        msg = CaregiverMessage(
             caregiver=user,
             patient=patient,
             label=label,
-            audio_file=audio_file,
+            audio_data=audio_data,
         )
+        if not os.environ.get('VERCEL'):
+            msg.audio_file = audio_file
+        msg.save()
         return JsonResponse({'success': True, 'message': 'Audio message sent!'})
     return JsonResponse({'error': 'No audio file received'}, status=400)
 

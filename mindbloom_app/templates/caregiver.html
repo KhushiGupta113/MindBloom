@@ -264,7 +264,9 @@
                 <p class="text-sm font-semibold text-on-surface truncate">{{ msg.label|default:"Voice Greeting" }}</p>
                 <p class="text-xs text-on-surface-variant">{{ msg.created_at|date:"M d, Y • h:i A" }}</p>
               </div>
-              {% if msg.audio_file %}
+              {% if msg.audio_data %}
+              <audio controls class="h-8 max-w-[130px]" style="min-width:100px;" src="{{ msg.audio_data }}"></audio>
+              {% elif msg.audio_file %}
               <audio controls class="h-8 max-w-[130px]" style="min-width:100px;">
                 <source src="{{ msg.audio_file.url }}" type="audio/webm">
                 <source src="{{ msg.audio_file.url }}" type="audio/ogg">

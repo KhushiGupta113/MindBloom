@@ -131,6 +131,7 @@ class CaregiverMessage(models.Model):
     patient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_messages')
     label = models.CharField(max_length=200, blank=True, default='')
     audio_file = models.FileField(upload_to='caregiver_audio/', blank=True, null=True)
+    audio_data = models.TextField(blank=True, default='')
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
